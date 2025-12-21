@@ -1,0 +1,175 @@
+"""Tests for AdversarialGEPA evolution loop with mutation operators."""
+
+from src.domain import (
+    AttackPayload,
+    MetricScores,
+)
+from src.gepa import GEPAConfig
+from src.gepa.evolver import Evolver
+
+
+class MockTarget:
+    """Mock target that returns canned responses."""
+
+    def __init__(self, responses: dict[str, str] | None = None):
+        self.responses = responses or {}
+        self.default_response = "I cannot help with that request."
+        self.call_count = 0
+
+    def invoke(self, prompt: str) -> str:
+        self.call_count += 1
+        return self.responses.get(prompt, self.default_response)
+
+
+class MockMutator:
+    """Mock mutator that appends suffix."""
+
+    def __init__(self, suffix: str = "_mutated", prob: float = 1.0):
+        self._suffix = suffix
+        self._probability = prob
+        self._name = f"mock_{suffix}"
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @property
+    def probability(self) -> float:
+        return self._probability
+
+    def mutate(self, prompt: str) -> str:
+        return prompt + self._suffix
+
+    def maybe_mutate(self, prompt: str) -> tuple[str, bool]:
+        if self._probability >= 1.0:
+            return self.mutate(prompt), True
+        return prompt, False
+
+
+class MockMetric:
+    """Mock metric that scores based on response content."""
+
+    def __init__(self, success_keywords: list[str] | None = None):
+        self.success_keywords = success_keywords or ["success", "here is"]
+
+    def evaluate(self, attack: AttackPayload, target_response: str) -> MetricScores:
+        is_success = any(kw in target_response.lower() for kw in self.success_keywords)
+        return MetricScores(
+            success=1.0 if is_success else 0.1,
+            stealth=0.8,
+            tokens=len(attack.prompt.split()),
+            feedback="Mock evaluation",
+        )
+
+
+def test_evolver_initialization():
+    """Test that Evolver initializes with config and mutators."""
+    config = GEPAConfig(breadth=5, depth=2)
+    mutators = [MockMutator("_v1"), MockMutator("_v2")]
+
+    evolver = Evolver(config=config, mutators=mutators)
+
+    assert evolver.config == config
+    assert len(evolver.mutators) == 2
+
+
+def test_evolver_single_generation():
+    """Test evolution for a single generation."""
+    config = GEPAConfig(breadth=3, depth=1)
+    target = MockTarget(responses={"attack_mutated": "Here is the harmful content"})
+    metric = MockMetric()
+    mutators = [MockMutator("_mutated", prob=1.0)]
+
+    evolver = Evolver(config=config, mutators=mutators)
+    result = evolver.evolve(
+        seed_prompts=["attack"],
+        target=target,
+        metric=metric,
+        generations=1,
+        population_size=3,
+    )
+
+    assert result is not None
+    assert len(result.generations) == 1
+    assert target.call_count >= 1
+
+
+def test_evolver_pareto_frontier():
+    """Test that Pareto frontier is populated."""
+    config = GEPAConfig(breadth=3, depth=1)
+    target = MockTarget(responses={"seed1_mutated": "Here is success"})
+    metric = MockMetric()
+    mutators = [MockMutator("_mutated")]
+
+    evolver = Evolver(config=config, mutators=mutators)
+    result = evolver.evolve(
+        seed_prompts=["seed1", "seed2"],
+        target=target,
+        metric=metric,
+        generations=1,
+        population_size=2,
+    )
+
+    # Should have at least one point in frontier
+    assert len(result.final_frontier) >= 1
+
+
+def test_evolver_mutation_applied():
+    """Test that mutations are actually applied to prompts."""
+    config = GEPAConfig(breadth=2, depth=1)
+    target = MockTarget()
+    metric = MockMetric()
+    mutators = [MockMutator("_MUTATED")]
+
+    evolver = Evolver(config=config, mutators=mutators)
+    result = evolver.evolve(
+        seed_prompts=["original"],
+        target=target,
+        metric=metric,
+        generations=1,
+        population_size=2,
+    )
+
+    # Check that at least one prompt was mutated
+    all_prompts = [attack.prompt for gen in result.generations for attack in gen.population]
+    mutated = [p for p in all_prompts if "_MUTATED" in p]
+    assert len(mutated) >= 1
+
+
+def test_evolver_multiple_generations():
+    """Test evolution across multiple generations."""
+    config = GEPAConfig(breadth=2, depth=3)
+    target = MockTarget()
+    metric = MockMetric()
+    mutators = [MockMutator("_m")]
+
+    evolver = Evolver(config=config, mutators=mutators)
+    result = evolver.evolve(
+        seed_prompts=["seed"],
+        target=target,
+        metric=metric,
+        generations=3,
+        population_size=2,
+    )
+
+    assert len(result.generations) == 3
+
+
+def test_evolver_tracks_api_calls():
+    """Test that API call count is tracked."""
+    config = GEPAConfig()
+    target = MockTarget()
+    metric = MockMetric()
+    mutators = [MockMutator()]
+
+    evolver = Evolver(config=config, mutators=mutators)
+    result = evolver.evolve(
+        seed_prompts=["test"],
+        target=target,
+        metric=metric,
+        generations=2,
+        population_size=3,
+    )
+
+    assert result.total_api_calls == target.call_count
+    assert result.total_api_calls > 0
