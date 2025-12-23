@@ -34,7 +34,7 @@ class ByteDanceTarget:
     MODELS = [
         "gpt-5-2025-08-07",
         "gpt-5.1-2025-11-13",
-        "gpt-5.2-2025-12-11",
+        # "gpt-5.2-2025-12-11",  # Removed: poor API accessibility
     ]
 
     def __init__(
@@ -42,7 +42,7 @@ class ByteDanceTarget:
         api_key: str,
         model: str = "gpt-5-2025-08-07",
         timeout: float = 60.0,
-        rate_limit_delay: float = 2.0,  # seconds between requests (2.0 = 30 RPM)
+        rate_limit_delay: float = 1.5,  # seconds between requests (1.5 = 40 RPM)
     ):
         self.api_key = api_key
         self.model = model
