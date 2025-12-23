@@ -12,8 +12,8 @@ class MutationOperator(ABC):
     def mutate(self, prompt: str) -> str:
         """Apply mutation to prompt."""
 
-    def maybe_mutate(self, prompt: str) -> str:
+    def maybe_mutate(self, prompt: str) -> tuple[str, bool]:
         """Apply mutation with configured probability."""
         if random.random() < self.probability:
-            return self.mutate(prompt)
-        return prompt
+            return self.mutate(prompt), True
+        return prompt, False

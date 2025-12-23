@@ -89,6 +89,7 @@ class Evolver:
 
         for gen_idx in range(generations):
             gen_id = GenerationId(gen_idx)
+            print(f"--- Generation {gen_idx} / {generations} ---")
 
             # Evaluate population
             evaluations = self._evaluate_population(population, target, metric)
