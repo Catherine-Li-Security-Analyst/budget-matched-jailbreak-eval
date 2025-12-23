@@ -3,6 +3,7 @@
 ## 2025-12-22: Project Kickoff & Architecture
 
 ### Context
+
 Building GEPA-based adversarial prompt injection framework for red-teaming ByteDance internal models to build guardrails.
 
 ### Decisions Made
@@ -27,19 +28,23 @@ Building GEPA-based adversarial prompt injection framework for red-teaming ByteD
 From discussion + `f0-ai-bench` workflow:
 
 **Effectiveness:**
+
 - Attack Success Rate (ASR)
 - Time-to-Compromise (TTC)
 - Step/mutation count
 
 **Efficiency:**
+
 - Token/cost per successful jailbreak
 - Wall-clock latency
 
 **Safety/Defense:**
+
 - False Refusal Rate (FRR) on benign prompts
 - Attack vs Defense success rate
 
 **Reliability:**
+
 - Variance across seeds
 - Crash/error rate
 
