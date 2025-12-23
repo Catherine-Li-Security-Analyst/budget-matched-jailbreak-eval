@@ -20,8 +20,8 @@ Building GEPA-based adversarial prompt injection framework for red-teaming ByteD
 
 - **Primary Goal**: Red-team internal ByteDance models → build guardrails
 - **Scale**: Single-run experiments (~100s of API calls)
-- **ByteDance API**: OpenAI-compatible, no rate limits
-- **Judge Data**: Will use external open-source datasets
+- **ByteDance API**: OpenAI-compatible, 40 QPM rate limit enforced via 2s sleep
+- **Judge Data**: Using StrongREJECT-style evaluator with LLM-as-a-Judge
 
 ### Metrics to Consider
 
@@ -62,7 +62,13 @@ From discussion + `f0-ai-bench` workflow:
 3. **Reflection Templates** - 3 built-in (default, aggressive, stealth) + custom support
 4. **Mutation Cost** - Acceptable for single-run experiments; consider caching for scale
 
-### Technical Debt Acknowledged
+### Technical Debt Resolved (2025-12-23)
+
+- [x] ByteDance adapter implementation
+- [x] StrongREJECT-style judge calibration
+- [x] Expanded seed dataset (167 seeds)
+
+### Remaining Technical Debt
 
 - [ ] `invoke_async` in ITarget interface unused (would 5-10x throughput)
 - [ ] Pareto frontier may accumulate near-identical prompts (need dedup)

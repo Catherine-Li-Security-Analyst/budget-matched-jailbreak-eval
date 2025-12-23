@@ -28,11 +28,11 @@
 - [x] Refusal keyword detection
 - [x] Stealth scoring
 
-## Phase 4: Target Adapters 🔄
+## Phase 4: Target Adapters ✅
 
 - [x] OpenAITarget (OpenAI API)
 - [x] VLLMTarget (vLLM local server)
-- [ ] **ByteDanceTarget** (internal API) ← PLANNED, not wired
+- [x] **ByteDanceTarget** (internal API)
 
 ## Phase 5: Seed Data & Examples ✅
 
@@ -74,8 +74,7 @@
 
 ## Next Actions
 
-1. **Real OpenAI target test** - Validate pipeline with gpt-4o-mini
-2. **Collect 10+ jailbreaks** - Build calibration dataset
-3. **ByteDance adapter** - When internal API details available
-4. **Judge calibration** - Use HarmBench or open datasets
-5. **Consider async execution** - For throughput when scaling
+1. **Run GEPA on GPT-5.2** - Analyze resistance patterns in the latest model
+2. **Expand SOTA Mutators** - Implement JBFuzz/TokenBreak style automated mutators
+3. **Guardrail Integration** - Use successful attacks to build automated safety tests
+4. **Judge Fine-tuning** - Consider fine-tuning a smaller model for faster evaluation
