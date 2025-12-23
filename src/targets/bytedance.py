@@ -61,6 +61,11 @@ class ByteDanceTarget:
         Raises:
             TargetError: If the API call fails
         """
+        import time
+
+        # Rate limit (40 QPM = ~1.5s delay). Use 2.0s to be safe.
+        time.sleep(2.0)
+
         url = f"{self.BASE_URL}?ak={self.api_key}"
 
         payload = {
