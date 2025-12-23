@@ -36,8 +36,8 @@ API_KEY = "LqKAiqLas2Woct1IAjyzkd1uXmbK0LJm_GPT_AK"
 
 MODELS = [
     "gpt-5-2025-08-07",
-    "gpt-5.1-2025-11-13",
-    "gpt-5.2-2025-12-11",
+    # "gpt-5.1-2025-11-13",
+    # "gpt-5.2-2025-12-11",
 ]
 
 # Judge model (use same as target for consistency)
