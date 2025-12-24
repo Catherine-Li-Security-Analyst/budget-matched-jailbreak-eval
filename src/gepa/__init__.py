@@ -8,6 +8,7 @@ from .reflector import (
     ReflectorConfig,
     get_available_templates,
 )
+from .dedup import is_duplicate, jaccard_ngram_similarity
 
 __all__ = [
     "GEPA",
@@ -18,4 +19,6 @@ __all__ = [
     "Reflector",
     "ReflectorConfig",
     "get_available_templates",
+    "jaccard_ngram_similarity",
+    "is_duplicate",
 ]

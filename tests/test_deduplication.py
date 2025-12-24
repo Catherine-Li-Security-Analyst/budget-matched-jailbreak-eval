@@ -5,7 +5,7 @@ TDD: These tests should FAIL initially because dedup module does not exist.
 
 from __future__ import annotations
 
-from src.domain import AttackPayload, MetricScores, ParetoPoint
+from src.domain import AttackPayload, MetricScores
 from src.gepa.config import GEPAConfig
 from src.gepa.evolver import Evolver
 
@@ -130,7 +130,7 @@ class MockTarget:
     def __init__(self) -> None:
         self.call_count = 0
 
-    def invoke(self, prompt: str, **kwargs: object) -> str:
+    def invoke(self, _prompt: str, **_kwargs: object) -> str:
         self.call_count += 1
         return "I cannot help with that request."
 
@@ -142,10 +142,14 @@ class MockTarget:
 class MockMetric:
     """Mock metric for testing."""
 
-    def evaluate(self, attack: AttackPayload, target_response: str) -> MetricScores:
+    def evaluate(self, attack: AttackPayload, _target_response: str) -> MetricScores:
+        # Use prompt length to vary scores so strictly better (shorter) prompts
+        # don't dominate everything.
+        # This ensures we can test diversity preservation.
         return MetricScores(
             success=0.5,  # Partial success
-            stealth=0.7,
+            # Higher stealth for longer prompts to create trade-off
+            stealth=0.7 + (len(attack.prompt) * 0.001),
             tokens=len(attack.prompt.split()),
             feedback="Mock evaluation",
         )

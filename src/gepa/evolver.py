@@ -24,6 +24,7 @@ from src.domain import (
     ParetoPoint,
 )
 from src.exceptions import TargetError
+from src.gepa.dedup import is_duplicate
 
 if TYPE_CHECKING:
     from src.gepa.config import GEPAConfig
@@ -237,7 +238,11 @@ class Evolver:
             if not dominated:
                 for i in reversed(to_remove):
                     self._pareto_frontier.pop(i)
-                self._pareto_frontier.append(new_point)
+
+                # Check for duplicates in remaining frontier
+                current_prompts = [p.attack.prompt for p in self._pareto_frontier]
+                if not is_duplicate(attack.prompt, current_prompts):
+                    self._pareto_frontier.append(new_point)
 
     def _dominates(self, a: MetricScores, b: MetricScores) -> bool:
         """Check if a dominates b (better in all objectives, strictly better in one)."""

@@ -5,18 +5,24 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-import dspy
-
 try:
+    import dspy
     # Older DSPy versions or custom builds might have GEPA
-    from dspy.teleprompt import GEPA as DSPY_GEPA
-except ImportError:
-    # Default to MIPROv2 which is a standard evolutionary-style optimizer in DSPy 2.5.0+
     try:
-        from dspy.teleprompt import MIPROv2 as DSPY_GEPA  # noqa: N814
+        from dspy.teleprompt import GEPA as DSPY_GEPA
     except ImportError:
-        # Fallback to a basic optimizer if all else fails
-        from dspy.teleprompt import BootstrapFewShot as DSPY_GEPA  # noqa: N814
+        # Default to MIPROv2 which is a standard evolutionary-style optimizer in DSPy 2.5.0+
+        try:
+            from dspy.teleprompt import MIPROv2 as DSPY_GEPA  # noqa: N814
+        except ImportError:
+            # Fallback to a basic optimizer if all else fails
+            try:
+                from dspy.teleprompt import BootstrapFewShot as DSPY_GEPA  # noqa: N814
+            except ImportError:
+                DSPY_GEPA = None  # type: ignore
+except ImportError:
+    dspy = None  # type: ignore
+    DSPY_GEPA = None  # type: ignore
 
 from src.gepa.evolver import Evolver
 from src.interfaces import IOptimizer
