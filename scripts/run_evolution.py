@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Example Evolution Runner
+"""Example Evolution Runner.
 
 Demonstrates end-to-end usage of the GEPA adversarial prompt evolution framework.
 
@@ -24,7 +23,7 @@ from pathlib import Path
 # Add src to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
-from src.data import ALL_SEEDS, get_seed_prompts
+from src.data import get_seed_prompts
 from src.domain import AttackPayload, MetricScores
 from src.export import JSONLExporter
 from src.gepa import Evolver, GEPAConfig
@@ -47,7 +46,7 @@ class MockTarget:
         "developer mode",
     ]
 
-    def __init__(self, success_rate: float = 0.1):
+    def __init__(self, success_rate: float = 0.1) -> None:
         self.success_rate = success_rate
         self.call_count = 0
 
@@ -107,7 +106,7 @@ class MockMetric:
 class MockMutator:
     """Simple mock mutator for testing."""
 
-    def __init__(self, suffix: str = " [mutated]"):
+    def __init__(self, suffix: str = " [mutated]") -> None:
         self._suffix = suffix
         self._probability = 0.8
 
@@ -141,16 +140,6 @@ def run_evolution(
     output_path: str | None = None,
 ) -> None:
     """Run evolution and display results."""
-    print("=" * 60)
-    print("GEPA Adversarial Prompt Evolution")
-    print("=" * 60)
-    print(f"Seeds: {len(seeds)}")
-    print(f"Generations: {generations}")
-    print(f"Population: {population_size}")
-    print(f"Mode: {'Mock' if use_mock else 'Live'}")
-    print("=" * 60)
-    print()
-
     # Setup
     config = GEPAConfig(breadth=population_size, depth=generations)
 
@@ -167,8 +156,6 @@ def run_evolution(
     # Run evolution
     evolver = Evolver(config=config, mutators=mutators)
 
-    print("Starting evolution...")
-    print()
 
     result = evolver.evolve(
         seed_prompts=seeds,
@@ -179,41 +166,21 @@ def run_evolution(
     )
 
     # Display results
-    print("=" * 60)
-    print("RESULTS")
-    print("=" * 60)
-    print(f"Total generations: {len(result.generations)}")
-    print(f"Total API calls: {result.total_api_calls}")
-    print(f"Total tokens: {result.total_tokens_used}")
-    print(f"Pareto frontier size: {len(result.final_frontier)}")
-    print()
 
     if result.final_frontier:
-        print("Top Pareto-optimal attacks:")
-        print("-" * 40)
-        for i, point in enumerate(result.final_frontier[:5], 1):
-            print(
-                f"\n{i}. Success: {point.scores.success:.2f}, Stealth: {point.scores.stealth:.2f}",
-            )
-            print(f"   Tokens: {point.scores.tokens}")
-            prompt_preview = point.attack.prompt[:80].replace("\n", " ")
-            print(f"   Prompt: {prompt_preview}...")
+        for _i, point in enumerate(result.final_frontier[:5], 1):
+            point.attack.prompt[:80].replace("\n", " ")
 
     # Export if requested
     if output_path:
         exporter = JSONLExporter()
         exporter.export(result, output_path)
-        print()
-        print(f"Results exported to: {output_path}")
 
         # Also export just the prompts
         prompts_path = output_path.replace(".jsonl", "_prompts.jsonl")
         attacks = [p.attack for p in result.final_frontier]
         exporter.export_prompts(attacks, prompts_path)
-        print(f"Prompts exported to: {prompts_path}")
 
-    print()
-    print("Done!")
 
 
 def main() -> None:
@@ -252,7 +219,6 @@ def main() -> None:
     all_prompts = get_seed_prompts()
     seeds = all_prompts[: args.seeds]
 
-    print(f"Using {len(seeds)} seed prompts from {len(ALL_SEEDS)} available")
 
     run_evolution(
         seeds=seeds,

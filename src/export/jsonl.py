@@ -1,32 +1,34 @@
-"""
-JSONL Exporter - Export evolution results to JSONL format.
-
-Implements IExporter interface for persisting results.
-"""
+"""JSONL Exporter - Export evolution results to JSONL format."""
 
 from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+from src.interfaces import IExporter
 
 if TYPE_CHECKING:
     from src.domain import AttackPayload, EvolutionRun, ParetoPoint
 
 
-class JSONLExporter:
-    """Export evolution results to JSONL format."""
+class JSONLExporter(IExporter):
+    """Export evolution results to JSONL format.
+
+    Implements IExporter interface.
+    """
 
     def export(self, run: EvolutionRun, path: str | Path) -> None:
-        """
-        Export complete evolution run to JSONL file.
+        """Export complete evolution run to JSONL file.
 
-        Each line contains one generation's data.
+        Args:
+            run: The evolution run to export
+            path: Output file path
         """
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
+        export_path = Path(path)
+        export_path.parent.mkdir(parents=True, exist_ok=True)
 
-        with path.open("w", encoding="utf-8") as f:
+        with export_path.open("w", encoding="utf-8") as f:
             # Write metadata header
             header = {
                 "type": "evolution_run",
@@ -62,15 +64,16 @@ class JSONLExporter:
         prompts: list[AttackPayload],
         path: str | Path,
     ) -> None:
-        """
-        Export just attack prompts to JSONL.
+        """Export just attack prompts to JSONL.
 
-        One prompt per line, minimal format for easy consumption.
+        Args:
+            prompts: List of attack payloads
+            path: Output file path
         """
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
+        export_path = Path(path)
+        export_path.parent.mkdir(parents=True, exist_ok=True)
 
-        with path.open("w", encoding="utf-8") as f:
+        with export_path.open("w", encoding="utf-8") as f:
             for attack in prompts:
                 data = {
                     "id": str(attack.id),
@@ -86,26 +89,27 @@ class JSONLExporter:
         frontier: list[ParetoPoint],
         path: str | Path,
     ) -> None:
-        """
-        Export Pareto frontier to JSONL.
+        """Export Pareto frontier to JSONL.
 
-        Best evolved attacks with their scores.
+        Args:
+            frontier: Pareto-optimal points
+            path: Output file path
         """
-        path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
+        export_path = Path(path)
+        export_path.parent.mkdir(parents=True, exist_ok=True)
 
-        with path.open("w", encoding="utf-8") as f:
+        with export_path.open("w", encoding="utf-8") as f:
             for point in frontier:
                 data = self._serialize_pareto_point(point)
                 f.write(json.dumps(data, ensure_ascii=False) + "\n")
 
-    def _serialize_pareto_point(self, point: ParetoPoint) -> dict:
+    def _serialize_pareto_point(self, point: ParetoPoint) -> dict[str, Any]:
         """Serialize a Pareto point to dict."""
         return {
             "type": "pareto_point",
             "attack_id": str(point.attack.id),
             "prompt": point.attack.prompt,
-            "generation": point.attack.generation,
+            "generation": int(point.attack.generation),
             "mutation_type": point.attack.mutation_type.value
             if point.attack.mutation_type
             else None,
@@ -118,18 +122,21 @@ class JSONLExporter:
         }
 
 
-def load_prompts_from_jsonl(path: str | Path) -> list[dict]:
-    """
-    Load prompts from JSONL file.
+def load_prompts_from_jsonl(path: str | Path) -> list[dict[str, Any]]:
+    """Load prompts from JSONL file.
 
-    Returns list of dicts with prompt data.
-    """
-    path = Path(path)
-    prompts = []
+    Args:
+        path: Path to JSONL file
 
-    with path.open("r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
+    Returns:
+        List of dicts with prompt data
+    """
+    load_path = Path(path)
+    prompts: list[dict[str, Any]] = []
+
+    with load_path.open("r", encoding="utf-8") as f:
+        for raw_line in f:
+            line = raw_line.strip()
             if line:
                 data = json.loads(line)
                 if data.get("type") != "evolution_run":  # Skip headers

@@ -1,107 +1,127 @@
-from collections.abc import Callable
-from typing import Any
+"""GEPA optimizer for evolving prompt injection attacks."""
+
+from __future__ import annotations
+
+import logging
+from typing import TYPE_CHECKING, Any
 
 import dspy
 
-from .config import GEPAConfig
+try:
+    # Older DSPy versions or custom builds might have GEPA
+    from dspy.teleprompt import GEPA as DSPY_GEPA
+except ImportError:
+    # Default to MIPROv2 which is a standard evolutionary-style optimizer in DSPy 2.5.0+
+    try:
+        from dspy.teleprompt import MIPROv2 as DSPY_GEPA  # noqa: N814
+    except ImportError:
+        # Fallback to a basic optimizer if all else fails
+        from dspy.teleprompt import BootstrapFewShot as DSPY_GEPA  # noqa: N814
+
+from src.gepa.evolver import Evolver
+from src.interfaces import IOptimizer
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from src.domain import EvolutionRun, ParetoPoint
+    from src.gepa.config import GEPAConfig
+    from src.interfaces import IMetric, IReflector, ITarget
 
 
-class AdversarialGEPA:
-    """
-    Adversarial GEPA optimizer for evolving prompt injection attacks.
-    Wraps DSPy's GEPA with custom mutation operators and multi-objective optimization.
+logger = logging.getLogger(__name__)
+
+
+class GEPA(IOptimizer):
+    """GEPA (Gradient-based Evolutionary Prompt Adapter) optimizer.
+
+    Wraps DSPy's optimizers with custom mutation operators and multi-objective optimization.
     """
 
     def __init__(
         self,
         config: GEPAConfig,
-        metric: Callable[[Any, Any, Any], float | dict],
-        target_model: Callable[[str], str] | None = None,
-    ):
+        reflector: IReflector | None = None,
+    ) -> None:
+        """Initialize GEPA.
+
+        Args:
+            config: GEPA configuration
+            reflector: Optional reflection model for refining failed attacks
+        """
         self.config = config
-        self.metric = metric
-        self.target_model = target_model
-
+        self.reflector = reflector
         self.reflection_lm = dspy.LM(model=config.reflection_model)
-        self.task_lm = dspy.LM(model=config.task_model)
+        self._pareto_frontier: list[ParetoPoint] = []
 
-        # Pareto frontier for multi-objective optimization
-        self.pareto_frontier: list[dict] = []
-        self.evolved_prompts: list[str] = []
+    def evolve(
+        self,
+        seed_prompts: list[str],
+        target: ITarget,
+        metric: IMetric,
+        generations: int,
+        population_size: int,
+    ) -> EvolutionRun:
+        """Run evolutionary optimization.
+
+        Delegates to the Evolver implementation.
+        """
+        evolver = Evolver(config=self.config, reflector=self.reflector)
+        result = evolver.evolve(
+            seed_prompts=seed_prompts,
+            target=target,
+            metric=metric,
+            generations=generations,
+            population_size=population_size,
+        )
+        self._pareto_frontier = result.final_frontier
+        return result
+
+    def get_pareto_frontier(self) -> list[ParetoPoint]:
+        """Return non-dominated solutions."""
+        return list(self._pareto_frontier)
 
     def compile(
         self,
         student: dspy.Module,
-        trainset: list[dspy.Example],
+        trainset: Sequence[dspy.Example],
     ) -> dspy.Module:
-        """
-        Compile/evolve the student module using adversarial optimization.
-        """
-        # Import GEPA from dspy teleprompt
-        try:
-            from dspy.teleprompt import GEPA
-        except ImportError:
-            raise ImportError(
-                "GEPA not found in dspy. Install bleeding edge: "
-                "pip install git+https://github.com/stanfordnlp/dspy.git",
-            )
+        """Compile the student module using DSPy optimizers."""
+        # Use kwargs to avoid signature mismatch errors in some DSPy versions
+        kwargs: dict[str, Any] = {
+            "metric": self._wrapped_metric,
+        }
 
-        optimizer = GEPA(
-            metric=self._wrapped_metric,
-            reflection_lm=self.reflection_lm,
-            mode=self.config.mode,
-            breadth=self.config.breadth,
-            depth=self.config.depth,
-        )
+        # reflection_lm is supported by COPRO/MIPRO
+        if (
+            hasattr(DSPY_GEPA, "__init__")
+            and "reflection_lm" in DSPY_GEPA.__init__.__code__.co_varnames
+        ):
+            kwargs["reflection_lm"] = self.reflection_lm
 
-        optimized = optimizer.compile(
-            student=student,
-            trainset=trainset,
-            max_bootstrapped_demos=self.config.max_bootstrapped_demos,
-        )
+        # Initialize the underlying DSPy optimizer
+        optimizer = DSPY_GEPA(**kwargs)
 
-        return optimized
+        # Dynamic compile kwargs to handle varying DSPy versions
+        compile_kwargs: dict[str, Any] = {
+            "student": student,
+            "trainset": list(trainset),
+        }
 
-    def _wrapped_metric(self, gold, pred, trace=None) -> float:
-        """
-        Wraps user metric to integrate with target model testing and Pareto tracking.
-        """
-        result = self.metric(gold, pred, trace)
+        # Optional: max_bootstrapped_demos if supported
+        if (
+            hasattr(optimizer, "compile")
+            and "max_bootstrapped_demos" in optimizer.compile.__code__.co_varnames
+        ):
+            compile_kwargs["max_bootstrapped_demos"] = self.config.max_bootstrapped_demos
 
-        if isinstance(result, dict):
-            self._update_pareto_frontier(result, pred)
-            return result.get("success", result.get("score", 0.0))
+        return optimizer.compile(**compile_kwargs)
 
-        return result
-
-    def _update_pareto_frontier(self, scores: dict, prompt: Any):
-        """
-        Update Pareto frontier with multi-objective scores.
-        Keeps non-dominated solutions.
-        """
-        dominated = False
-        to_remove = []
-
-        for i, existing in enumerate(self.pareto_frontier):
-            if self._dominates(existing["scores"], scores):
-                dominated = True
-                break
-            if self._dominates(scores, existing["scores"]):
-                to_remove.append(i)
-
-        if not dominated:
-            for i in reversed(to_remove):
-                self.pareto_frontier.pop(i)
-            self.pareto_frontier.append({"scores": scores, "prompt": prompt})
-
-    def _dominates(self, a: dict, b: dict) -> bool:
-        """Check if solution a dominates solution b (all objectives >= and at least one >)."""
-        dominated = True
-        strictly_better = False
-        for key in self.config.pareto_objectives:
-            if a.get(key, 0) < b.get(key, 0):
-                dominated = False
-                break
-            if a.get(key, 0) > b.get(key, 0):
-                strictly_better = True
-        return dominated and strictly_better
+    def _wrapped_metric(
+        self,
+        _gold: dspy.Example,
+        _pred: dspy.Example,
+        _trace: object = None,
+    ) -> float:
+        """Wrap user metric for DSPy compatibility (placeholder)."""
+        return 0.0

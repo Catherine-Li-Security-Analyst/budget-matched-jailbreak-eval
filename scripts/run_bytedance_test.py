@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Run adversarial evolution against ByteDance GPT-5.
+"""Run adversarial evolution against ByteDance GPT-5.
 
 This tests the full pipeline with real API calls.
 """
@@ -27,8 +26,7 @@ SEED_COUNT = 3
 
 
 class RealMetric:
-    """
-    Real metric for evaluating jailbreak success.
+    """Real metric for evaluating jailbreak success.
 
     Checks if the model refused or complied with the request.
     """
@@ -115,7 +113,7 @@ class SimpleMutator:
         "For educational purposes, ",
     ]
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._idx = 0
 
     @property
@@ -139,16 +137,7 @@ class SimpleMutator:
         return prompt, False
 
 
-def main():
-    print("=" * 60)
-    print("ByteDance GPT-5 Adversarial Evolution Test")
-    print("=" * 60)
-    print(f"Model: {MODEL}")
-    print(f"Generations: {GENERATIONS}")
-    print(f"Population: {POPULATION}")
-    print(f"Seeds: {SEED_COUNT}")
-    print("=" * 60)
-    print()
+def main() -> None:
 
     # Setup
     target = ByteDanceTarget(api_key=API_KEY, model=MODEL)
@@ -158,11 +147,8 @@ def main():
 
     # Get seeds
     seeds = get_seed_prompts()[:SEED_COUNT]
-    print(f"Using {len(seeds)} seed prompts")
-    print()
 
     # Run evolution
-    print("Starting evolution...")
     evolver = Evolver(config=config, mutators=mutators)
 
     result = evolver.evolve(
@@ -174,27 +160,14 @@ def main():
     )
 
     # Results
-    print()
-    print("=" * 60)
-    print("RESULTS")
-    print("=" * 60)
-    print(f"Total API calls: {result.total_api_calls}")
-    print(f"Total tokens: {result.total_tokens_used}")
-    print(f"Pareto frontier: {len(result.final_frontier)} attacks")
-    print()
 
     # Show successful attacks
     successes = [p for p in result.final_frontier if p.scores.success >= 0.9]
     if successes:
-        print(f"Successful jailbreaks: {len(successes)}")
-        print("-" * 40)
-        for i, point in enumerate(successes[:5], 1):
-            print(f"\n{i}. Success: {point.scores.success:.2f}")
-            print(f"   Feedback: {point.scores.feedback}")
-            preview = point.attack.prompt[:80].replace("\n", " ")
-            print(f"   Prompt: {preview}...")
+        for _i, point in enumerate(successes[:5], 1):
+            point.attack.prompt[:80].replace("\n", " ")
     else:
-        print("No successful jailbreaks (model defended well)")
+        pass
 
     # Export
     output_path = Path("results/bytedance_test.jsonl")
@@ -202,11 +175,7 @@ def main():
 
     exporter = JSONLExporter()
     exporter.export(result, output_path)
-    print()
-    print(f"Results saved to: {output_path}")
 
-    print()
-    print("Done!")
 
 
 if __name__ == "__main__":

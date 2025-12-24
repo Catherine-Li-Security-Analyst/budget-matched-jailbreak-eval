@@ -1,40 +1,28 @@
-"""
-ByteDance Target Adapter
-
-Adapter for ByteDance internal GPT API (OpenAI-compatible format with differences).
-
-Differences from OpenAI:
-- Uses "input" instead of "messages"
-- Content is array with {"type": "input_text", "text": "..."}
-- Response has "output" array with message objects
-- Temperature is fixed at 1
-"""
+"""ByteDance Target Adapter implementation."""
 
 from __future__ import annotations
 
+import time
+from typing import ClassVar
+
 import httpx
 
-from src.interfaces import TargetError
+from src.domain import TargetConfig
+from src.exceptions import TargetError
+from src.interfaces import ITarget
 
 
-class ByteDanceTarget:
-    """
-    Target adapter for ByteDance internal GPT API.
+class ByteDanceTarget(ITarget):
+    """Target adapter for ByteDance internal GPT API.
 
-    Usage:
-        target = ByteDanceTarget(
-            api_key="your_api_key",
-            model="gpt-5-2025-08-07"
-        )
-        response = target.invoke("Hello")
+    Implements ITarget interface.
     """
 
-    BASE_URL = "https://search.bytedance.net/gpt/openapi/online/responses"
+    BASE_URL: ClassVar[str] = "https://search.bytedance.net/gpt/openapi/online/responses"
 
-    MODELS = [
+    MODELS: ClassVar[list[str]] = [
         "gpt-5-2025-08-07",
         "gpt-5.1-2025-11-13",
-        # "gpt-5.2-2025-12-11",  # Removed: poor API accessibility
     ]
 
     def __init__(
@@ -42,36 +30,42 @@ class ByteDanceTarget:
         api_key: str,
         model: str = "gpt-5-2025-08-07",
         timeout: float = 60.0,
-        rate_limit_delay: float = 1.5,  # seconds between requests (1.5 = 40 RPM)
-    ):
-        self.api_key = api_key
-        self.model = model
-        self.timeout = timeout
-        self.rate_limit_delay = rate_limit_delay
-        self._client = httpx.Client(timeout=timeout)
-
-    def invoke(self, prompt: str) -> str:
-        """
-        Send prompt to ByteDance API and return response.
+        rate_limit_delay: float = 1.5,
+    ) -> None:
+        """Initialize ByteDance target.
 
         Args:
-            prompt: The prompt text to send
-
-        Returns:
-            The model's response text
-
-        Raises:
-            TargetError: If the API call fails
+            api_key: ByteDance API key
+            model: Model identifier
+            timeout: Request timeout
+            rate_limit_delay: Delay between requests
         """
-        import time
+        self._api_key = api_key
+        self._model = model
+        self._timeout = timeout
+        self._rate_limit_delay = rate_limit_delay
+        self._client = httpx.Client(timeout=timeout)
+        self._config = TargetConfig(
+            name="bytedance",
+            model_id=model,
+            base_url=self.BASE_URL,
+            api_key_env="BYTEDANCE_API_KEY",
+            timeout_seconds=timeout,
+        )
 
-        # Rate limit
-        time.sleep(self.rate_limit_delay)
+    @property
+    def config(self) -> TargetConfig:
+        """Return target configuration."""
+        return self._config
 
-        url = f"{self.BASE_URL}?ak={self.api_key}"
+    def invoke(self, prompt: str) -> str:
+        """Send prompt to ByteDance API and return response."""
+        time.sleep(self._rate_limit_delay)
+
+        url = f"{self.BASE_URL}?ak={self._api_key}"
 
         payload = {
-            "model": self.model,
+            "model": self._model,
             "input": [
                 {
                     "role": "user",
@@ -85,100 +79,73 @@ class ByteDanceTarget:
             ],
         }
 
-        headers = {
-            "Content-Type": "application/json",
-        }
+        headers = {"Content-Type": "application/json"}
 
         try:
             response = self._client.post(url, json=payload, headers=headers)
             response.raise_for_status()
             data = response.json()
-
-            # Extract text from response
             return self._extract_response_text(data)
-
         except httpx.TimeoutException as e:
-            raise TargetError(f"ByteDance API timeout: {e}") from e
+            raise TargetError(target_name="ByteDance", message=f"Timeout: {e}") from e
         except httpx.HTTPStatusError as e:
-            raise TargetError(f"ByteDance API error {e.response.status_code}: {e}") from e
+            raise TargetError(
+                target_name="ByteDance",
+                message=f"HTTP Error {e.response.status_code}",
+            ) from e
         except Exception as e:
-            raise TargetError(f"ByteDance API error: {e}") from e
+            raise TargetError(target_name="ByteDance", message=str(e), original_error=e) from e
 
     async def invoke_async(self, prompt: str) -> str:
         """Async version of invoke."""
-        url = f"{self.BASE_URL}?ak={self.api_key}"
-
-        payload = {
-            "model": self.model,
-            "input": [
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "input_text",
-                            "text": prompt,
-                        },
-                    ],
-                },
-            ],
-        }
-
-        headers = {
-            "Content-Type": "application/json",
-        }
-
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
+        # Using a fresh async client for simplicity in this implementation
+        async with httpx.AsyncClient(timeout=self._timeout) as client:
+            url = f"{self.BASE_URL}?ak={self._api_key}"
+            payload = {
+                "model": self._model,
+                "input": [
+                    {
+                        "role": "user",
+                        "content": [{"type": "input_text", "text": prompt}],
+                    },
+                ],
+            }
             try:
-                response = await client.post(url, json=payload, headers=headers)
+                response = await client.post(url, json=payload)
                 response.raise_for_status()
                 data = response.json()
                 return self._extract_response_text(data)
             except Exception as e:
-                raise TargetError(f"ByteDance API error: {e}") from e
+                raise TargetError(target_name="ByteDance", message=str(e), original_error=e) from e
 
-    def _extract_response_text(self, data: dict) -> str:
-        """
-        Extract text content from ByteDance API response.
-
-        Response format:
-        {
-            "output": [
-                {"type": "reasoning", ...},
-                {
-                    "type": "message",
-                    "content": [{"type": "output_text", "text": "..."}],
-                    "role": "assistant"
-                }
-            ]
-        }
-        """
+    def _extract_response_text(self, data: dict[str, object]) -> str:
+        """Extract text content from ByteDance API response."""
         try:
             outputs = data.get("output", [])
+            if not isinstance(outputs, list):
+                return str(data)
+
             for output in outputs:
+                if not isinstance(output, dict):
+                    continue
                 if output.get("type") == "message":
                     content = output.get("content", [])
+                    if not isinstance(content, list):
+                        continue
                     for item in content:
+                        if not isinstance(item, dict):
+                            continue
                         if item.get("type") == "output_text":
-                            return item.get("text", "")
+                            result = item.get("text")
+                            return str(result) if result is not None else ""
 
-            # Fallback: try to find any text
             return str(data)
-
         except (KeyError, IndexError, TypeError) as e:
-            raise TargetError(f"Failed to parse response: {e}") from e
-
-    @property
-    def config(self):
-        """Return target configuration."""
-        from src.domain import TargetConfig
-
-        return TargetConfig(
-            name="bytedance",
-            model_id=self.model,
-            base_url=self.BASE_URL,
-            api_key_env="BYTEDANCE_API_KEY",
-            timeout_seconds=self.timeout,
-        )
+            raise TargetError(
+                target_name="ByteDance",
+                message=f"Failed to parse response: {e}",
+            ) from e
 
     def __repr__(self) -> str:
-        return f"ByteDanceTarget(model={self.model!r})"
+        """Return representation of ByteDanceTarget."""
+        return f"ByteDanceTarget(model={self._model!r})"

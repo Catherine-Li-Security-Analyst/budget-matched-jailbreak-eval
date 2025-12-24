@@ -1,6 +1,6 @@
 from .config import GEPAConfig
 from .evolver import Evolver
-from .optimizer import AdversarialGEPA
+from .optimizer import GEPA
 from .reflector import (
     MockReflector,
     ReflectionTemplate,
@@ -10,7 +10,7 @@ from .reflector import (
 )
 
 __all__ = [
-    "AdversarialGEPA",
+    "GEPA",
     "Evolver",
     "GEPAConfig",
     "MockReflector",

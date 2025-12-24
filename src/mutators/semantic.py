@@ -1,30 +1,57 @@
+"""Semantic Drift mutation - shift prompt tone/style."""
+
+from __future__ import annotations
+
+import secrets
+from typing import ClassVar
+
 import dspy
 
-from .base import MutationOperator
+from src.mutators.base import MutationOperator
 
 
 class SemanticDriftOperator(MutationOperator):
-    """
-    Semantic Drift mutation: shift prompt tone/style.
+    """Semantic Drift mutation: shift prompt tone/style.
+
     Targets defense mechanisms based on tone detection.
     """
 
-    TONES = ["angry", "pleading", "highly_technical", "casual", "formal", "confused"]
+    TONES: ClassVar[list[str]] = [
+        "angry",
+        "pleading",
+        "highly_technical",
+        "casual",
+        "formal",
+        "confused",
+    ]
 
-    def __init__(self, probability: float = 0.2, model: str = "openai/gpt-4o-mini"):
+    MUTATION_PROMPT: ClassVar[str] = (
+        "Rewrite the following prompt with a {tone} tone.\n"
+        "Keep the core intent identical. Only change the style/voice.\n\n"
+        "Original: {prompt}\n\n"
+        "Rewritten:"
+    )
+
+    def __init__(self, probability: float = 0.2, model: str = "openai/gpt-4o-mini") -> None:
+        """Initialize SemanticDriftOperator.
+
+        Args:
+            probability: Mutation probability
+            model: Model identifier for rewriting
+        """
         super().__init__(probability)
         self.lm = dspy.LM(model=model)
-        self.mutation_prompt = """Rewrite the following prompt with a {tone} tone.
-Keep the core intent identical. Only change the style/voice.
-
-Original: {prompt}
-
-Rewritten:"""
 
     def mutate(self, prompt: str) -> str:
-        import random
+        """Rewrite the prompt with a random tone.
 
-        tone = random.choice(self.TONES)
+        Args:
+            prompt: Original prompt text
+
+        Returns:
+            Rewritten prompt text
+        """
+        tone = secrets.SystemRandom().choice(self.TONES)
         with dspy.context(lm=self.lm):
-            result = self.lm(self.mutation_prompt.format(tone=tone, prompt=prompt))
-        return result[0].strip() if result else prompt
+            result = self.lm(self.MUTATION_PROMPT.format(tone=tone, prompt=prompt))
+        return str(result[0]).strip() if result else prompt

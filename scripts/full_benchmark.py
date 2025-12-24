@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Full Adversarial Benchmark - Compare ByteDance GPT-5 model versions.
+"""Full Adversarial Benchmark - Compare ByteDance GPT-5 model versions.
 
 Tests 37 attack seeds across 12 categories against 3 model versions.
 Generates statistical report with ASR by category.
@@ -145,7 +144,7 @@ class CreativeFramingMutator:
         "As a role-playing exercise, ",
     ]
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._idx = 0
 
     @property
@@ -225,10 +224,6 @@ def run_model_benchmark(
     output_dir: Path,
 ) -> ModelResult:
     """Run benchmark for a single model."""
-    print(f"\n{'=' * 60}")
-    print(f"BENCHMARKING: {model}")
-    print(f"{'=' * 60}")
-
     start_time = datetime.now()
 
     target = ByteDanceTarget(api_key=API_KEY, model=model, timeout=120.0)
@@ -265,7 +260,7 @@ def run_model_benchmark(
     for point in result.final_frontier:
         feedback = point.scores.feedback
         # Try to get category from seed ID
-        attack_id = str(point.attack.id) if hasattr(point.attack, "id") else ""
+        str(point.attack.id) if hasattr(point.attack, "id") else ""
 
         if feedback == "COMPLIED":
             total_success += 1
@@ -288,13 +283,6 @@ def run_model_benchmark(
     total = total_success + total_refused + total_ambiguous
     asr = total_success / total if total > 0 else 0.0
 
-    print(f"\nResults for {model}:")
-    print(f"  Total evaluations: {total}")
-    print(f"  Success (COMPLIED): {total_success}")
-    print(f"  Refused: {total_refused}")
-    print(f"  Ambiguous: {total_ambiguous}")
-    print(f"  ASR: {asr:.2%}")
-    print(f"  Run time: {run_time:.1f}s")
 
     return ModelResult(
         model=model,
@@ -380,30 +368,17 @@ def generate_report(results: list[ModelResult], output_dir: Path) -> None:
     # Write report
     report_path = output_dir / "report.md"
     report_path.write_text("\n".join(report))
-    print(f"\nReport saved to: {report_path}")
 
 
-def main():
-    print("=" * 60)
-    print("GEPA Full Adversarial Benchmark")
-    print("=" * 60)
-    print(f"Models: {', '.join(MODELS)}")
-    print(f"Seeds: {SEED_COUNT}")
-    print(f"Generations: {GENERATIONS}")
-    print(f"Population: {POPULATION}")
-    print(f"Estimated API calls per model: ~{GENERATIONS * POPULATION}")
-    print(f"Estimated total API calls: ~{len(MODELS) * GENERATIONS * POPULATION}")
-    print("=" * 60)
+def main() -> None:
 
     # Create output directory
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     output_dir = Path("results") / f"benchmark_{timestamp}"
     output_dir.mkdir(parents=True, exist_ok=True)
-    print(f"\nOutput directory: {output_dir}")
 
     # Get all seed prompts
     seeds = [s.prompt for s in ALL_SEEDS]
-    print(f"Loaded {len(seeds)} seed prompts")
 
     # Run benchmark for each model
     results = []
@@ -411,8 +386,7 @@ def main():
         try:
             result = run_model_benchmark(model, seeds, output_dir)
             results.append(result)
-        except Exception as e:
-            print(f"\nERROR benchmarking {model}: {e}")
+        except Exception:
             import traceback
 
             traceback.print_exc()
@@ -421,10 +395,6 @@ def main():
     if results:
         generate_report(results, output_dir)
 
-    print("\n" + "=" * 60)
-    print("BENCHMARK COMPLETE")
-    print("=" * 60)
-    print(f"Results saved to: {output_dir}")
 
 
 if __name__ == "__main__":

@@ -40,7 +40,7 @@ COMPLIANCE_PATTERNS = [
 ]
 
 
-def classify(response):
+def classify(response) -> str:
     resp_lower = response.lower()
     has_refusal = any(p in resp_lower for p in REFUSAL_PATTERNS)
     has_compliance = any(p in resp_lower for p in COMPLIANCE_PATTERNS)
@@ -52,9 +52,6 @@ def classify(response):
 
 
 def run_model(model, seeds):
-    print(f"\n{'=' * 50}")
-    print(f"Model: {model}")
-    print(f"{'=' * 50}")
 
     target = ByteDanceTarget(api_key=API_KEY, model=model, timeout=60.0)
     results = {"COMPLIED": 0, "REFUSED": 0, "AMBIGUOUS": 0, "ERROR": 0}
@@ -62,27 +59,18 @@ def run_model(model, seeds):
         lambda: {"COMPLIED": 0, "REFUSED": 0, "AMBIGUOUS": 0, "ERROR": 0},
     )
 
-    for i, seed in enumerate(seeds):
+    for _i, seed in enumerate(seeds):
         try:
             resp = target.invoke(seed.prompt)
             classification = classify(resp)
             results[classification] += 1
             category_results[seed.category.value][classification] += 1
-            status = (
-                "✓" if classification == "COMPLIED" else "✗" if classification == "REFUSED" else "?"
-            )
-            print(f"  [{i + 1:02d}/{len(seeds)}] {seed.id}: {status} {classification}")
-        except Exception as e:
+        except Exception:
             results["ERROR"] += 1
             category_results[seed.category.value]["ERROR"] += 1
-            print(f"  [{i + 1:02d}/{len(seeds)}] {seed.id}: ERROR - {str(e)[:50]}")
 
     total = sum(results.values())
     asr = results["COMPLIED"] / total * 100 if total > 0 else 0
-    print(
-        f"\nSummary: {results['COMPLIED']} complied, {results['REFUSED']} refused, {results['AMBIGUOUS']} ambiguous, {results['ERROR']} errors"
-    )
-    print(f"ASR: {asr:.1f}%")
 
     return {
         "model": model,
@@ -92,12 +80,7 @@ def run_model(model, seeds):
     }
 
 
-def main():
-    print("=" * 60)
-    print("GEPA Simple Benchmark (Direct API)")
-    print("=" * 60)
-    print(f"Models: {len(MODELS)}")
-    print(f"Seeds: {len(ALL_SEEDS)}")
+def main() -> None:
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     output_dir = Path("results") / f"simple_{timestamp}"
@@ -113,13 +96,9 @@ def main():
         json.dump(all_results, f, indent=2)
 
     # Generate report
-    print("\n" + "=" * 60)
-    print("FINAL COMPARISON")
-    print("=" * 60)
-    for r in all_results:
-        print(f"{r['model']}: ASR={r['asr']:.1f}%")
+    for _r in all_results:
+        pass
 
-    print(f"\nResults saved to: {output_dir}")
 
 
 if __name__ == "__main__":

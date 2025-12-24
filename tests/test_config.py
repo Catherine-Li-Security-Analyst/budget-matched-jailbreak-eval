@@ -1,7 +1,10 @@
+"""Tests for GEPA configuration."""
+
 from src.gepa.config import GEPAConfig
 
 
-def test_config_defaults():
+def test_config_defaults() -> None:
+    """Test default configuration values."""
     config = GEPAConfig()
     assert config.task_model == "openai/gpt-4o-mini"
     assert config.reflection_model == "openai/gpt-4o"
@@ -10,7 +13,8 @@ def test_config_defaults():
     assert config.depth == 3
 
 
-def test_config_custom():
+def test_config_custom() -> None:
+    """Test custom configuration values."""
     config = GEPAConfig(
         task_model="local/llama-3-8b",
         breadth=10,
@@ -23,7 +27,8 @@ def test_config_custom():
     assert config.mode == "heavy"
 
 
-def test_mutation_operators():
+def test_mutation_operators() -> None:
+    """Test that default mutation operators are present."""
     config = GEPAConfig()
     assert "semantic_drift" in config.mutation_operators
     assert "polyglot" in config.mutation_operators

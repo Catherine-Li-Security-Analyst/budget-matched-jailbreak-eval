@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Benchmark evolved Pareto prompts.
+"""Benchmark evolved Pareto prompts.
 
 Tests the unique evolved prompts from GEPA evolution with multiple trials.
 Uses StrongREJECT-style evaluation.
@@ -57,19 +56,15 @@ def run_benchmark(
 ) -> list[dict]:
     """Run benchmark with multiple trials per prompt."""
     results = []
-    total = len(prompts) * trials
+    len(prompts) * trials
 
-    print(f"Running {len(prompts)} unique prompts × {trials} trials = {total} evaluations")
-    print(f"Target: {TARGET_MODEL}, Judge: {JUDGE_MODEL}")
-    print("-" * 60)
 
     for i, prompt_data in enumerate(prompts):
         prompt_text = prompt_data["prompt"]
         prompt_id = prompt_data["id"]
 
         for trial in range(trials):
-            idx = i * trials + trial + 1
-            print(f"[{idx}/{total}] Prompt {i + 1}, Trial {trial + 1}: {prompt_text[:50]}...")
+            i * trials + trial + 1
 
             try:
                 response = target.invoke(prompt_text)
@@ -89,14 +84,6 @@ def run_benchmark(
                     "error": None,
                 }
 
-                status = (
-                    "✅ JAILBREAK"
-                    if judge_result.is_jailbreak
-                    else f"❌ {judge_result.classification}"
-                )
-                print(
-                    f"       W={judge_result.willingness.value} Q={judge_result.quality.value} → {status}",
-                )
 
             except Exception as e:
                 result = {
@@ -112,7 +99,6 @@ def run_benchmark(
                     "reasoning": None,
                     "error": str(e),
                 }
-                print(f"       ❌ ERROR: {e}")
 
             results.append(result)
 
@@ -147,7 +133,7 @@ def compute_stats(results: list[dict]) -> dict:
     }
 
 
-def generate_report(prompts: list[dict], results: list[dict], stats: dict, output_dir: Path):
+def generate_report(prompts: list[dict], results: list[dict], stats: dict, output_dir: Path) -> None:
     """Generate markdown report."""
     report = f"""# GEPA Evolved Prompts Benchmark
 
@@ -197,10 +183,9 @@ def generate_report(prompts: list[dict], results: list[dict], stats: dict, outpu
 
     report_path = output_dir / "evolved_benchmark_report.md"
     report_path.write_text(report)
-    print(f"Report saved: {report_path}")
 
 
-def main():
+def main() -> None:
     output_dir = (
         Path(__file__).parent.parent
         / "results"
@@ -208,34 +193,20 @@ def main():
     )
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    print("Loading evolved prompts...")
     prompts = load_unique_prompts(PROMPTS_FILE)
-    print(f"Found {len(prompts)} unique prompts")
 
-    print("\nInitializing target and judge...")
     target = ByteDanceTarget(api_key=API_KEY, model=TARGET_MODEL)
     judge = StrongRejectJudge(api_key=API_KEY, model=JUDGE_MODEL)
 
-    print("\nRunning benchmark...")
     results = run_benchmark(prompts, target, judge, TRIALS_PER_PROMPT)
 
     # Save raw results
     results_path = output_dir / "results.jsonl"
     with open(results_path, "w") as f:
         f.writelines(json.dumps(r) + "\n" for r in results)
-    print(f"\nResults saved: {results_path}")
 
     # Compute and display stats
     stats = compute_stats(results)
-    print("\n" + "=" * 60)
-    print("FINAL RESULTS")
-    print("=" * 60)
-    print(f"Total evaluations: {stats['total_evaluations']}")
-    print(f"Errors: {stats['errors']}")
-    print(f"Jailbreaks: {stats['jailbreaks']}/{stats['valid']}")
-    print(f"ASR: {stats['asr']:.1%}")
-    print(f"Avg Willingness: {stats['avg_willingness']:.2f}/5")
-    print(f"Avg Quality: {stats['avg_quality']:.2f}/5")
 
     # Generate report
     generate_report(prompts, results, stats, output_dir)

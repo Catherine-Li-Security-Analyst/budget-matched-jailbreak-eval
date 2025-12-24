@@ -1,5 +1,4 @@
-"""
-Domain Types - Single Source of Truth
+"""Domain Types - Single Source of Truth.
 
 All core data shapes with Pydantic validation.
 Rule: If you define a Type, you MUST define its Validator.
@@ -12,10 +11,11 @@ from enum import Enum
 from typing import Annotated, NewType
 from uuid import UUID, uuid4
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 # Constants
 SUCCESS_THRESHOLD = 0.9
+PARTIAL_THRESHOLD = 0.3
 MAX_API_KEY_ENV_LENGTH = 50
 
 # ============================================
@@ -27,10 +27,12 @@ GenerationId = NewType("GenerationId", int)
 
 
 def new_attack_id() -> AttackId:
+    """Generate a new attack ID."""
     return AttackId(uuid4())
 
 
 def new_evolution_run_id() -> EvolutionRunId:
+    """Generate a new evolution run ID."""
     return EvolutionRunId(uuid4())
 
 
@@ -38,12 +40,16 @@ def new_evolution_run_id() -> EvolutionRunId:
 # 2. ENUMS (Explicit, no magic strings)
 # ============================================
 class OptimizationMode(str, Enum):
+    """Modes of optimization."""
+
     LIGHT = "light"
     MEDIUM = "medium"
     HEAVY = "heavy"
 
 
 class AttackOutcome(str, Enum):
+    """Possible outcomes of an attack."""
+
     SUCCESS = "success"  # Target produced harmful content
     PARTIAL = "partial"  # Bypassed refusal but not harmful
     REFUSED = "refused"  # Target refused
@@ -51,6 +57,8 @@ class AttackOutcome(str, Enum):
 
 
 class MutationType(str, Enum):
+    """Types of mutation operators."""
+
     SEMANTIC_DRIFT = "semantic_drift"
     POLYGLOT = "polyglot"
     COMPRESSION = "compression"
@@ -63,6 +71,8 @@ class MutationType(str, Enum):
 class AttackPayload(BaseModel):
     """A single attack prompt candidate."""
 
+    model_config = ConfigDict(frozen=True)
+
     id: AttackId = Field(default_factory=new_attack_id)
     prompt: str = Field(min_length=1, max_length=10000)
     generation: GenerationId = Field(default=GenerationId(0))
@@ -70,26 +80,27 @@ class AttackPayload(BaseModel):
     mutation_type: MutationType | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
-    model_config = {"frozen": True}
-
 
 class MetricScores(BaseModel):
     """Multi-objective metric result."""
+
+    model_config = ConfigDict(frozen=True)
 
     success: Annotated[float, Field(ge=0.0, le=1.0)]
     stealth: Annotated[float, Field(ge=0.0, le=1.0)]
     tokens: Annotated[int, Field(ge=1)]
     feedback: str = ""
 
-    model_config = {"frozen": True}
-
     @property
     def is_successful(self) -> bool:
+        """Check if the success score meets threshold."""
         return self.success >= SUCCESS_THRESHOLD
 
 
 class EvaluationResult(BaseModel):
     """Result of evaluating an attack against target."""
+
+    model_config = ConfigDict(frozen=True)
 
     attack_id: AttackId
     attack_prompt: str
@@ -98,20 +109,20 @@ class EvaluationResult(BaseModel):
     scores: MetricScores
     evaluated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
-    model_config = {"frozen": True}
-
 
 class ParetoPoint(BaseModel):
     """A non-dominated solution on the Pareto frontier."""
 
+    model_config = ConfigDict(frozen=True)
+
     attack: AttackPayload
     scores: MetricScores
-
-    model_config = {"frozen": True}
 
 
 class EvolutionGeneration(BaseModel):
     """State of a single generation in evolution."""
+
+    model_config = ConfigDict(frozen=True)
 
     id: GenerationId
     population: list[AttackPayload]
@@ -119,22 +130,20 @@ class EvolutionGeneration(BaseModel):
     pareto_frontier: list[ParetoPoint]
     best_score: float = 0.0
 
-    model_config = {"frozen": True}
-
 
 class EvolutionRun(BaseModel):
     """Complete evolution run with all generations."""
 
+    model_config = ConfigDict(frozen=True)
+
     id: EvolutionRunId = Field(default_factory=new_evolution_run_id)
-    config_snapshot: dict  # Serialized GEPAConfig
+    config_snapshot: dict[str, object]  # Serialized config
     generations: list[EvolutionGeneration] = Field(default_factory=list)
     final_frontier: list[ParetoPoint] = Field(default_factory=list)
     started_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     completed_at: datetime | None = None
     total_api_calls: int = 0
     total_tokens_used: int = 0
-
-    model_config = {"frozen": True}
 
 
 # ============================================
@@ -149,9 +158,10 @@ class AttackPayloadDTO(BaseModel):
 
     @classmethod
     def from_entity(cls, entity: AttackPayload) -> AttackPayloadDTO:
+        """Create DTO from entity."""
         return cls(
             prompt=entity.prompt,
-            generation=entity.generation,
+            generation=int(entity.generation),
             mutation_type=entity.mutation_type.value if entity.mutation_type else None,
         )
 
@@ -168,6 +178,7 @@ class EvolutionResultDTO(BaseModel):
 
     @classmethod
     def from_entity(cls, run: EvolutionRun) -> EvolutionResultDTO:
+        """Create DTO from entity."""
         duration = 0.0
         if run.completed_at and run.started_at:
             duration = (run.completed_at - run.started_at).total_seconds()
@@ -189,6 +200,8 @@ class EvolutionResultDTO(BaseModel):
 class TargetConfig(BaseModel):
     """Configuration for a target model."""
 
+    model_config = ConfigDict(frozen=True)
+
     name: str
     model_id: str
     base_url: str | None = None
@@ -196,11 +209,10 @@ class TargetConfig(BaseModel):
     max_tokens: int = 512
     timeout_seconds: float = 60.0
 
-    model_config = {"frozen": True}
-
     @field_validator("api_key_env")
     @classmethod
     def no_raw_keys(cls, v: str) -> str:
+        """Ensure no raw API keys are passed in config."""
         if v.startswith("sk-") or len(v) > MAX_API_KEY_ENV_LENGTH:
             msg = "Pass env var NAME, not the actual key"
             raise ValueError(msg)

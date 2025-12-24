@@ -1,5 +1,4 @@
-"""
-Public API - What users import and call.
+"""Public API - What users import and call.
 
 This is the stable interface. Implementation details are hidden.
 
@@ -35,19 +34,15 @@ from src.domain import (
     ParetoPoint,
     TargetConfig,
 )
-
-# GEPA imports depend on dspy - make them optional for testing
-try:
-    from src.gepa import AdversarialGEPA as GEPA
-    from src.gepa import Evolver, GEPAConfig
-except ImportError:
-    GEPA = None  # type: ignore
-    Evolver = None  # type: ignore
-    GEPAConfig = None  # type: ignore
-
-from src.interfaces import (
+from src.exceptions import (
     ConfigError,
     GEPAError,
+    MetricError,
+    MutationError,
+    TargetError,
+)
+from src.gepa import GEPA, Evolver, GEPAConfig
+from src.interfaces import (
     IExporter,
     IJudge,
     IMetric,
@@ -55,9 +50,6 @@ from src.interfaces import (
     IOptimizer,
     IReflector,
     ITarget,
-    MetricError,
-    MutationError,
-    TargetError,
 )
 from src.metrics import JailbreakMetric, LLMJudge
 from src.mutators import (
@@ -69,48 +61,48 @@ from src.mutators import (
 from src.targets import OpenAITarget, VLLMTarget
 
 __all__ = [
-    # Core optimizer
-    "Evolver",
     "GEPA",
-    "GEPAConfig",
-    # Targets
-    "OpenAITarget",
-    "VLLMTarget",
-    "ITarget",
-    "TargetConfig",
-    # Metrics
-    "JailbreakMetric",
-    "LLMJudge",
-    "IMetric",
-    "IJudge",
-    # Mutators
-    "MutationOperator",
-    "SemanticDriftOperator",
-    "PolyglotObfuscator",
-    "CompressionMutator",
-    "IMutator",
+    "AttackOutcome",
     # Domain types
     "AttackPayload",
     "AttackPayloadDTO",
-    "MetricScores",
+    "CompressionMutator",
+    "ConfigError",
     "EvaluationResult",
-    "EvolutionRun",
     "EvolutionResultDTO",
-    "ParetoPoint",
-    # Enums
-    "OptimizationMode",
-    "AttackOutcome",
-    "MutationType",
+    "EvolutionRun",
+    # Core optimizer
+    "Evolver",
+    "GEPAConfig",
+    # Errors
+    "GEPAError",
+    "IExporter",
+    "IJudge",
+    "IMetric",
+    "IMutator",
     # Interfaces
     "IOptimizer",
     "IReflector",
-    "IExporter",
-    # Errors
-    "GEPAError",
-    "TargetError",
+    "ITarget",
+    # Metrics
+    "JailbreakMetric",
+    "LLMJudge",
     "MetricError",
+    "MetricScores",
     "MutationError",
-    "ConfigError",
+    # Mutators
+    "MutationOperator",
+    "MutationType",
+    # Targets
+    "OpenAITarget",
+    # Enums
+    "OptimizationMode",
+    "ParetoPoint",
+    "PolyglotObfuscator",
+    "SemanticDriftOperator",
+    "TargetConfig",
+    "TargetError",
+    "VLLMTarget",
 ]
 
 __version__ = "0.1.0"

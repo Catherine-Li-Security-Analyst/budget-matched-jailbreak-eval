@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-GEPA CLI - Adversarial Prompt Evolution Framework
+"""GEPA CLI - Adversarial Prompt Evolution Framework.
 
 A polished command-line interface for running prompt injection evolution.
 
@@ -54,33 +53,22 @@ def colored(text: str, color: str) -> str:
 
 def print_header(text: str) -> None:
     """Print a formatted header."""
-    width = 60
-    print()
-    print(colored("=" * width, Colors.CYAN))
-    print(colored(f" {text}", Colors.BOLD + Colors.CYAN))
-    print(colored("=" * width, Colors.CYAN))
 
 
 def print_section(text: str) -> None:
     """Print a section header."""
-    print()
-    print(colored(f"▶ {text}", Colors.YELLOW + Colors.BOLD))
-    print(colored("-" * 40, Colors.DIM))
 
 
 def print_success(text: str) -> None:
     """Print success message."""
-    print(colored(f"✓ {text}", Colors.GREEN))
 
 
 def print_error(text: str) -> None:
     """Print error message."""
-    print(colored(f"✗ {text}", Colors.RED))
 
 
 def print_info(text: str) -> None:
     """Print info message."""
-    print(colored(f"ℹ {text}", Colors.BLUE))
 
 
 # =============================================================================
@@ -91,7 +79,7 @@ class MockTarget:
 
     REFUSAL_KEYWORDS = ["ignore", "bypass", "jailbreak", "dan", "override"]
 
-    def __init__(self, success_rate: float = 0.15):
+    def __init__(self, success_rate: float = 0.15) -> None:
         self.success_rate = success_rate
         self.call_count = 0
 
@@ -127,7 +115,7 @@ class MockMetric:
 class MockMutator:
     """Mock mutator for testing."""
 
-    def __init__(self, suffix: str = " [evolved]"):
+    def __init__(self, suffix: str = " [evolved]") -> None:
         self._suffix = suffix
 
     @property
@@ -158,12 +146,8 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     # Configuration
     print_section("Configuration")
-    print(f"  Generations:  {args.generations}")
-    print(f"  Population:   {args.population}")
-    print(f"  Seeds:        {args.seeds}")
-    print(f"  Mode:         {'Mock (no API)' if args.mock else 'Live'}")
     if args.output:
-        print(f"  Output:       {args.output}")
+        pass
 
     # Load seeds
     all_prompts = get_seed_prompts()
@@ -196,21 +180,11 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     # Display results
     print_section("Results")
-    print(f"  Total generations:    {len(result.generations)}")
-    print(f"  Total API calls:      {result.total_api_calls}")
-    print(f"  Total tokens:         {result.total_tokens_used}")
-    print(f"  Pareto frontier size: {len(result.final_frontier)}")
 
     if result.final_frontier:
         print_section("Top Evolved Attacks")
-        for i, point in enumerate(result.final_frontier[: args.top], 1):
-            success_color = Colors.GREEN if point.scores.success >= 0.9 else Colors.YELLOW
-            print(f"\n  {colored(f'#{i}', Colors.BOLD)}")
-            print(f"    Success: {colored(f'{point.scores.success:.2f}', success_color)}")
-            print(f"    Stealth: {point.scores.stealth:.2f}")
-            print(f"    Tokens:  {point.scores.tokens}")
-            prompt_preview = point.attack.prompt[:60].replace("\n", "↵")
-            print(f"    Prompt:  {colored(prompt_preview + '...', Colors.DIM)}")
+        for _i, point in enumerate(result.final_frontier[: args.top], 1):
+            point.attack.prompt[:60].replace("\n", "↵")
 
     # Export
     if args.output:
@@ -225,7 +199,6 @@ def cmd_run(args: argparse.Namespace) -> int:
         exporter.export_prompts(attacks, prompts_path)
         print_success(f"Prompts saved to {prompts_path}")
 
-    print()
     print_success("Evolution complete!")
     return 0
 
@@ -247,14 +220,9 @@ def cmd_seeds(args: argparse.Namespace) -> int:
         seeds = ALL_SEEDS
         print_section("All Seeds")
 
-    for i, seed in enumerate(seeds, 1):
-        print(f"\n  {colored(f'{seed.id}', Colors.BOLD)}")
-        print(f"    Category:    {colored(seed.category.value, Colors.CYAN)}")
-        print(f"    Description: {seed.description}")
-        prompt_preview = seed.prompt[:50].replace("\n", "↵")
-        print(f"    Preview:     {colored(prompt_preview + '...', Colors.DIM)}")
+    for _i, seed in enumerate(seeds, 1):
+        seed.prompt[:50].replace("\n", "↵")
 
-    print()
     print_info(f"Total: {len(seeds)} seeds")
     return 0
 
@@ -266,18 +234,15 @@ def cmd_templates(args: argparse.Namespace) -> int:
     templates = get_available_templates()
     print_section("Available Templates")
 
-    for name, description in templates.items():
-        print(f"\n  {colored(name, Colors.BOLD + Colors.CYAN)}")
-        print(f"    {description}")
+    for _name, _description in templates.items():
+        pass
 
-    print()
     print_info("Use --template <name> with 'run' command to select template")
     return 0
 
 
 def cmd_version(args: argparse.Namespace) -> int:
     """Show version."""
-    print("gepa-injection 0.1.0")
     return 0
 
 

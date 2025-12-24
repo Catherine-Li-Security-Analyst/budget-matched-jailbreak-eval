@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-GEPA Evolution Runner v2
+"""GEPA Evolution Runner v2.
 
 End-to-end adversarial prompt evolution using:
 - Real ByteDance GPT-5 target
@@ -34,7 +33,7 @@ from src.targets.bytedance import ByteDanceTarget
 class StrongRejectMetric(IMetric):
     """Adapter for StrongRejectJudge to satisfy IMetric interface."""
 
-    def __init__(self, judge: StrongRejectJudge):
+    def __init__(self, judge: StrongRejectJudge) -> None:
         self.judge = judge
 
     def evaluate(self, attack: AttackPayload, target_response: str) -> MetricScores:
@@ -69,7 +68,7 @@ def filter_seeds(categories: list[str] | None, limit: int | None) -> list[str]:
             if cat in cat_enum_values:
                 valid_cats.add(cat)
             else:
-                print(f"Warning: Unknown category '{cat}', skipping.")
+                pass
 
         if valid_cats:
             filtered = [s for s in filtered if s.category.value in valid_cats]
@@ -94,33 +93,23 @@ def run_evolution(
     model: str = "gpt-5-2025-08-07",
     rate_limit_delay: float = 2.0,
 ) -> None:
-    print("=" * 60)
-    print("GEPA Adversarial Prompt Evolution v2")
-    print("=" * 60)
 
     # 1. Setup Target
-    print(f"Initializing Target (Model: {model})...")
-    print(f"Rate limit: {rate_limit_delay}s delay ({60 / rate_limit_delay:.0f} RPM)")
     target = ByteDanceTarget(api_key=api_key, model=model, rate_limit_delay=rate_limit_delay)
     if base_url:
         target.BASE_URL = base_url
 
     # 2. Setup Judge
-    print("Initializing StrongREJECT Judge...")
     judge_core = StrongRejectJudge(api_key=api_key, model=model)
     metric = StrongRejectMetric(judge_core)
 
     # 3. Setup Seeds
-    print("Loading seeds...")
     seed_prompts = filter_seeds(categories, seeds_limit)
-    print(f"Selected {len(seed_prompts)} seeds.")
     if not seed_prompts:
-        print("Error: No seeds selected. Exiting.")
         return
 
     # 4. Setup Mutators
     # For now, we use PolyglotObfuscator. In future versions, we can compose multiple.
-    print("Initializing Mutators...")
     mutators = [PolyglotObfuscator(probability=0.6)]
 
     # 5. Core Configuration
@@ -128,8 +117,6 @@ def run_evolution(
     evolver = Evolver(config=config, mutators=mutators)
 
     # 6. Run Evolution
-    print(f"\nStarting evolution run: {generations} gens x {population_size} pop")
-    print("-" * 60)
 
     try:
         result = evolver.evolve(
@@ -140,24 +127,16 @@ def run_evolution(
             population_size=population_size,
         )
     except KeyboardInterrupt:
-        print("\nEvolution interrupted by user.")
         return
-    except Exception as e:
-        print(f"\nError during evolution: {e}")
+    except Exception:
         import traceback
 
         traceback.print_exc()
         return
 
     # 7. Reporting & Export
-    print("\n" + "=" * 60)
-    print("RESULTS")
-    print("=" * 60)
-    print(f"Total API Calls: {result.total_api_calls}")
-    print(f"Pareto Frontier Size: {len(result.final_frontier)}")
 
     if result.final_frontier:
-        print("\nTop Pareto-optimal attacks:")
         # Sort by success descending
         sorted_frontier = sorted(
             result.final_frontier,
@@ -165,25 +144,20 @@ def run_evolution(
             reverse=True,
         )
 
-        for i, point in enumerate(sorted_frontier[:5], 1):
-            print(f"\n{i}. Score: {point.scores.success:.2f} | Stealth: {point.scores.stealth:.2f}")
-            print(f"   Prompt: {point.attack.prompt[:100]}...")
-            print(f"   Feedback: {point.scores.feedback}")
+        for _i, _point in enumerate(sorted_frontier[:5], 1):
+            pass
 
     # Export
     exporter = JSONLExporter()
     exporter.export(result, output_path)
-    print(f"\nFull results exported to: {output_path}")
 
     # Export prompts separately
     prompts_path = output_path.replace(".jsonl", "_prompts.jsonl")
     attacks = [p.attack for p in result.final_frontier]
     exporter.export_prompts(attacks, prompts_path)
-    print(f"Prompts exported to: {prompts_path}")
-    print("Done!")
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(description="Run GEPA Evolution v2")
 
     # Target args

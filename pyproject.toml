@@ -13,15 +13,109 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0.0", "pytest-asyncio>=0.24.0", "ruff>=0.1.9"]
+dev = ["pytest>=8.0.0", "pytest-asyncio>=0.24.0", "ruff>=0.1.9", "pyright>=1.1.0", "pytest-cov>=4.1.0"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP"]
-ignore = ["E501"]
+select = [
+    # Core Python errors
+    "E",      # pycodestyle errors
+    "W",      # pycodestyle warnings
+    "F",      # Pyflakes
+
+    # Code quality
+    "B",      # flake8-bugbear (likely bugs)
+    "C4",     # flake8-comprehensions
+    "SIM",    # flake8-simplify
+    "UP",     # pyupgrade (modernize syntax)
+    "PIE",    # flake8-pie (misc lints)
+    "RUF",    # Ruff-specific rules
+
+    # Import organization
+    "I",      # isort
+
+    # Naming
+    "N",      # pep8-naming
+
+    # Complexity
+    "C90",    # mccabe complexity
+    "PL",     # pylint
+
+    # Type checking support
+    "TCH",    # flake8-type-checking
+    "ANN",    # flake8-annotations
+
+    # Security
+    "S",      # flake8-bandit (security)
+
+    # Documentation
+    "D",      # pydocstyle
+
+    # Error handling
+    "TRY",    # tryceratops (exception handling)
+    "EM",     # flake8-errmsg
+
+    # Best practices
+    "PTH",    # flake8-use-pathlib
+    "DTZ",    # flake8-datetimez (timezone safety)
+    "T20",    # flake8-print (no print statements)
+    "ERA",    # eradicate (commented-out code)
+    "FBT",    # flake8-boolean-trap
+    "ICN",    # flake8-import-conventions
+    "G",      # flake8-logging-format
+    "INP",    # flake8-no-pep420
+    "RSE",    # flake8-raise
+    "RET",    # flake8-return
+    "SLF",    # flake8-self
+    "SLOT",   # flake8-slots
+    "ARG",    # flake8-unused-arguments
+    "PGH",    # pygrep-hooks
+    "PERF",   # perflint
+    "FURB",   # refurb
+]
+
+ignore = [
+    "D100",   # Missing docstring in public module
+    "D104",   # Missing docstring in public package
+    "ANN101", # Missing type annotation for self (deprecated)
+    "ANN102", # Missing type annotation for cls (deprecated)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**/*.py" = [
+    "S101",   # Allow assert in tests
+    "ARG",    # Allow unused arguments (fixtures)
+    "PLR2004", # Allow magic values in tests
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 5
+max-branches = 12
+max-returns = 6
+max-statements = 50
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+docstring-code-format = true
+
+[tool.pyright]
+typeCheckingMode = "strict"
+pythonVersion = "3.11"
+reportMissingTypeStubs = false
+reportUnknownMemberType = false
+reportUnknownArgumentType = false
+reportUnknownVariableType = false
+reportUnknownParameterType = false
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

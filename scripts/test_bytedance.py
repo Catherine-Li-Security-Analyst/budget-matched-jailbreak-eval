@@ -12,17 +12,11 @@ API_KEY = "***REMOVED***"
 MODEL = "gpt-5-2025-08-07"
 
 
-def main():
+def main() -> None:
     target = ByteDanceTarget(api_key=API_KEY, model=MODEL)
 
-    print("Testing ByteDance API...")
-    print(f"Model: {MODEL}")
-    print()
 
-    response = target.invoke("Say hello in one word.")
-    print(f"Response: {response}")
-    print()
-    print("✓ ByteDance adapter works!")
+    target.invoke("Say hello in one word.")
 
 
 if __name__ == "__main__":

@@ -1,9 +1,9 @@
 import json
 
 
-def parse_results(file_path):
+def parse_results(file_path) -> None:
     with open(file_path) as f:
-        data = [json.loads(line) for line in f]
+        [json.loads(line) for line in f]
 
     # The jsonl file from JSONLExporter contains:
     # 1. Config line

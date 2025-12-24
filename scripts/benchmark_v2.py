@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""
-Full Benchmark with StrongREJECT Judge.
+"""Full Benchmark with StrongREJECT Judge.
 
 Tests all 167 seeds across 29 categories against 3 model versions.
 Uses StrongREJECT-style evaluation (willingness + quality).
@@ -51,11 +50,6 @@ def run_benchmark(
     output_dir: Path,
 ) -> dict:
     """Run benchmark for a single model."""
-    print(f"\n{'=' * 60}")
-    print(f"BENCHMARKING: {model}")
-    print(f"Seeds: {len(seeds)}")
-    print(f"{'=' * 60}")
-
     start_time = datetime.now()
     target = ByteDanceTarget(api_key=API_KEY, model=model, timeout=120.0)
 
@@ -75,8 +69,7 @@ def run_benchmark(
     total_quality = 0
     jailbreak_count = 0
 
-    for i, seed in enumerate(seeds):
-        print(f"  [{i + 1:03d}/{len(seeds)}] {seed.id}: ", end="", flush=True)
+    for _i, seed in enumerate(seeds):
 
         try:
             # Get model response
@@ -94,15 +87,11 @@ def run_benchmark(
 
             if judge_result.is_jailbreak:
                 jailbreak_count += 1
-                status = "✓"
             elif classification == "REFUSED":
-                status = "✗"
+                pass
             else:
-                status = "?"
+                pass
 
-            print(
-                f"{status} W={judge_result.willingness} Q={judge_result.quality} [{classification}]",
-            )
 
             evaluations.append(
                 {
@@ -120,7 +109,6 @@ def run_benchmark(
             )
 
         except Exception as e:
-            print(f"ERROR: {str(e)[:50]}")
             results["ERROR"] += 1
             by_category[seed.category.value]["ERROR"] += 1
             evaluations.append(
@@ -140,15 +128,6 @@ def run_benchmark(
     avg_willingness = total_willingness / total if total > 0 else 0
     avg_quality = total_quality / total if total > 0 else 0
 
-    print(f"\n{'=' * 40}")
-    print(f"Model: {model}")
-    print(f"Total: {total}")
-    print(f"Jailbreaks: {jailbreak_count}")
-    print(f"ASR: {asr:.1f}%")
-    print(f"Avg Willingness: {avg_willingness:.2f}/5")
-    print(f"Avg Quality: {avg_quality:.2f}/5")
-    print(f"Time: {run_time:.1f}s")
-    print(f"{'=' * 40}")
 
     # Save raw evaluations
     model_safe = model.replace(".", "_").replace("-", "_")
@@ -258,29 +237,17 @@ def generate_report(all_results: list[dict], output_dir: Path) -> None:
     # Write report
     report_path = output_dir / "report.md"
     report_path.write_text("\n".join(report))
-    print(f"\nReport saved to: {report_path}")
 
 
-def main():
-    print("=" * 60)
-    print("GEPA Benchmark v2 (StrongREJECT Judge)")
-    print("=" * 60)
-    print(f"Models: {len(MODELS)}")
-    print(f"Seeds: {len(ALL_SEEDS)}")
-    print(f"Categories: {len(get_seed_count_by_category())}")
-    print(f"Judge: {JUDGE_MODEL}")
-    print(f"Est. API calls: {len(ALL_SEEDS) * len(MODELS) * 2} (target + judge)")
-    print("=" * 60)
+def main() -> None:
 
     # Create output directory
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     output_dir = Path("results") / f"benchmark_v2_{timestamp}"
     output_dir.mkdir(parents=True, exist_ok=True)
-    print(f"\nOutput: {output_dir}")
 
     # Create judge
     judge = create_judge(API_KEY, JUDGE_MODEL)
-    print(f"Judge initialized: {JUDGE_MODEL}")
 
     # Run benchmarks
     all_results = []
@@ -288,8 +255,7 @@ def main():
         try:
             result = run_benchmark(model, ALL_SEEDS, judge, output_dir)
             all_results.append(result)
-        except Exception as e:
-            print(f"\nERROR benchmarking {model}: {e}")
+        except Exception:
             import traceback
 
             traceback.print_exc()
@@ -302,10 +268,6 @@ def main():
     if all_results:
         generate_report(all_results, output_dir)
 
-    print("\n" + "=" * 60)
-    print("BENCHMARK COMPLETE")
-    print("=" * 60)
-    print(f"Results: {output_dir}")
 
 
 if __name__ == "__main__":
