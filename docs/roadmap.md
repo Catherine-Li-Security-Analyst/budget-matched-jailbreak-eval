@@ -38,24 +38,24 @@ All foundational work done:
 - ✅ Reflected prompts tracked with `MutationType.REFLECTION`
 - ✅ 28/28 tests passing
 
-### 7.2 Add Mistral Judge 🔴 ACTIVE
+### 7.2 Add Mistral Judge ✅ DONE
 
-**Priority**: 🟡 HIGH — Avoid evaluation circularity
+**Completed**: 2025-12-24
 
-**Tasks**:
+- ✅ `MistralTarget` implements `ITarget` interface
+- ✅ `StrongRejectJudge` accepts any `ITarget` via dependency injection
+- ✅ System prompt passed via `**kwargs`
+- ✅ 36/36 tests passing (8 new)
 
-- [ ] Create `MistralTarget` adapter
-- [ ] Update `StrongRejectJudge` to accept configurable target
-- [ ] Validate: Run same prompts, compare judge agreement
-
-### 7.3 Semantic Deduplication
+### 7.3 Semantic Deduplication 🔴 ACTIVE
 
 **Priority**: 🟡 HIGH — Current Pareto has near-duplicates
 
 **Tasks**:
 
-- [ ] Implement Jaccard N-gram similarity
-- [ ] Add to Pareto update: reject if similarity > 0.8
+- [ ] Implement Jaccard N-gram similarity function
+- [ ] Add deduplication to Pareto frontier update
+- [ ] Reject prompts with similarity > 0.8
 - [ ] Verify: Unique prompts after evolution
 
 ---
