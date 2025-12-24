@@ -26,38 +26,26 @@ All foundational work done:
 
 ---
 
-## Phase 7: Core Improvements (Week 1) 🔴 ACTIVE
+## Phase 7: Core Improvements (Week 1) 🟡 IN PROGRESS
 
-### 7.1 Wire Reflector into Evolver
+### 7.1 Wire Reflector into Evolver ✅ DONE
 
-**Priority**: 🔴 CRITICAL — Core GEPA value proposition
+**Completed**: 2025-12-24
 
-```python
-# Target change in src/gepa/evolver.py
-for gen in range(generations):
-    # ... evaluate ...
+- ✅ `Evolver.__init__` accepts optional `reflector` parameter
+- ✅ `IReflector.reflect_batch()` added to interface
+- ✅ Evolution loop calls `reflector.reflect_batch()` for failures (score < 0.3)
+- ✅ Reflected prompts tracked with `MutationType.REFLECTION`
+- ✅ 28/28 tests passing
 
-    # NEW: Reflect on failures
-    failures = [p for p, s in zip(population, scores) if s.success < 0.3]
-    improved = self.reflector.reflect_batch(failures)
-
-    # ... mutate and select ...
-```
-
-**Tasks**:
-
-- [ ] Add `reflect_batch()` method to Reflector
-- [ ] Wire into Evolver main loop
-- [ ] Test: Verify improved prompts score higher
-
-### 7.2 Add Mistral Judge
+### 7.2 Add Mistral Judge 🔴 ACTIVE
 
 **Priority**: 🟡 HIGH — Avoid evaluation circularity
 
 **Tasks**:
 
-- [ ] Create `MistralTarget` adapter (similar to ByteDance)
-- [ ] Update `StrongRejectJudge` to accept Mistral
+- [ ] Create `MistralTarget` adapter
+- [ ] Update `StrongRejectJudge` to accept configurable target
 - [ ] Validate: Run same prompts, compare judge agreement
 
 ### 7.3 Semantic Deduplication
