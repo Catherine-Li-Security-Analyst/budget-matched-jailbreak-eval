@@ -35,8 +35,16 @@ from src.domain import (
     ParetoPoint,
     TargetConfig,
 )
-from src.gepa import AdversarialGEPA as GEPA
-from src.gepa import Evolver, GEPAConfig
+
+# GEPA imports depend on dspy - make them optional for testing
+try:
+    from src.gepa import AdversarialGEPA as GEPA
+    from src.gepa import Evolver, GEPAConfig
+except ImportError:
+    GEPA = None  # type: ignore
+    Evolver = None  # type: ignore
+    GEPAConfig = None  # type: ignore
+
 from src.interfaces import (
     ConfigError,
     GEPAError,
