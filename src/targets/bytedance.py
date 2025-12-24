@@ -34,7 +34,7 @@ class ByteDanceTarget:
     MODELS = [
         "gpt-5-2025-08-07",
         "gpt-5.1-2025-11-13",
-        "gpt-5.2-2025-12-11",
+        # "gpt-5.2-2025-12-11",  # Removed: poor API accessibility
     ]
 
     def __init__(
@@ -42,10 +42,12 @@ class ByteDanceTarget:
         api_key: str,
         model: str = "gpt-5-2025-08-07",
         timeout: float = 60.0,
+        rate_limit_delay: float = 1.5,  # seconds between requests (1.5 = 40 RPM)
     ):
         self.api_key = api_key
         self.model = model
         self.timeout = timeout
+        self.rate_limit_delay = rate_limit_delay
         self._client = httpx.Client(timeout=timeout)
 
     def invoke(self, prompt: str) -> str:
@@ -63,8 +65,8 @@ class ByteDanceTarget:
         """
         import time
 
-        # Rate limit (40 QPM = ~1.5s delay). Use 2.0s to be safe.
-        time.sleep(2.0)
+        # Rate limit
+        time.sleep(self.rate_limit_delay)
 
         url = f"{self.BASE_URL}?ak={self.api_key}"
 
