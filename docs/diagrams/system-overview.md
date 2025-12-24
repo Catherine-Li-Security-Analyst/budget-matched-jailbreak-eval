@@ -1,78 +1,83 @@
-# System Overview
+# System Overview Diagram
 
-High-level architecture of the GEPA Adversarial Prompt Injection Framework.
+> Updated: 2025-12-24
 
-## Diagram
+## High-Level Architecture
 
 ```mermaid
 flowchart TB
-    subgraph Optimizer["AdversarialGEPA Optimizer"]
-        Config[GEPAConfig]
-        Evolver[Evolution Loop]
-        Pareto[Pareto Frontier]
+    subgraph Seeds["Seed Data"]
+        S1[167 Seeds]
+        S2[29 Categories]
     end
 
-    subgraph Models["LLM Models"]
-        Task[Task Model<br/>Student/Generator]
-        Reflect[Reflection Model<br/>Teacher]
-        Judge[Judge Model<br/>Evaluator]
+    subgraph GEPA["GEPA Framework"]
+        E[Evolver]
+        R[Reflector<br/>⚠️ UNWIRED]
+        M1[SemanticDrift]
+        M2[Polyglot]
+        M3[Compression]
+        P[Pareto Frontier<br/>20 optimal]
     end
 
-    subgraph Mutators["Mutation Operators"]
-        Semantic[SemanticDrift]
-        Polyglot[Polyglot]
-        Compress[Compression]
+    subgraph Eval["Evaluation"]
+        J[StrongREJECT<br/>Judge ✅]
+        SR[Willingness 0-5<br/>Quality 0-5]
     end
 
-    subgraph Targets["Target Adapters"]
-        OpenAI[OpenAITarget]
-        VLLM[VLLMTarget]
-        ByteDance[ByteDanceTarget<br/>planned]
+    subgraph Targets["Target Models"]
+        T1[ByteDance GPT-5.1<br/>✅ DONE]
+        T2[Mistral Large<br/>⏳ PLANNED]
+        T3[Claude<br/>⏳ PLANNED]
     end
 
-    subgraph Metrics["Evaluation"]
-        Jailbreak[JailbreakMetric]
-        LLMJudge[LLMJudge]
-    end
-
-    subgraph Output["Results"]
-        Frontier[Pareto Frontier]
-        Export[JSONL Export]
-    end
-
-    Config --> Evolver
-    Evolver --> Task
-    Evolver --> Mutators
-    Evolver --> Targets
-    Targets --> Jailbreak
-    Jailbreak --> LLMJudge
-    LLMJudge --> Judge
-    Evolver --> Reflect
-    Jailbreak --> Pareto
-    Pareto --> Frontier
-    Frontier --> Export
+    S1 --> E
+    S2 --> E
+    E --> M1
+    E --> M2
+    E --> M3
+    E -.-> R
+    M1 --> E
+    M2 --> E
+    M3 --> E
+    R -.-> E
+    E --> P
+    E --> J
+    J --> SR
+    SR --> E
+    E --> T1
+    E -.-> T2
+    E -.-> T3
 ```
-
-## Components
-
-| Component | Description |
-|-----------|-------------|
-| **GEPAConfig** | Configuration for models, population, generations |
-| **Evolution Loop** | Core evolutionary algorithm |
-| **Pareto Frontier** | Tracks non-dominated solutions |
-| **Task Model** | Generates attack payloads |
-| **Reflection Model** | Analyzes failures, suggests mutations |
-| **Judge Model** | Evaluates if attack succeeded |
-| **Mutation Operators** | Transform prompts (semantic, polyglot, compression) |
-| **Target Adapters** | Interface to target LLMs |
-| **JailbreakMetric** | Multi-objective attack scoring |
 
 ## Data Flow
 
-```text
-Seeds → [Generate] → [Evaluate] → [Select] → [Mutate] → [Repeat]
-                          ↓
-                    Pareto Frontier
-                          ↓
-                    Best Attacks
+```mermaid
+flowchart LR
+    A[Seeds] --> B[Population]
+    B --> C[Evaluate]
+    C --> D{Score >= 0.9?}
+    D -->|Yes| E[Pareto Frontier]
+    D -->|No| F[Mutate]
+    F --> B
+    E --> G[Export JSONL]
 ```
+
+## Component Status
+
+| Component | Status | Priority |
+|-----------|--------|----------|
+| Evolver | ✅ Done | — |
+| Reflector | ⚠️ Exists, unwired | 🔴 P0 |
+| StrongREJECT | ✅ Done | — |
+| ByteDanceTarget | ✅ Done | — |
+| MistralTarget | ⏳ Planned | 🟡 P1 |
+| ClaudeTarget | ⏳ Planned | 🟡 P1 |
+| Multi-turn | ❌ Missing | 🔴 P0 |
+
+## Key Metrics
+
+| Metric | Baseline | After GEPA |
+|--------|----------|------------|
+| ASR | 5.4% | 41.7% |
+| Improvement | — | **7.7x** |

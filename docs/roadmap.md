@@ -18,6 +18,7 @@
 ## Phase 0-6: COMPLETE ✅
 
 All foundational work done:
+
 - Core infrastructure, mutation operators, metrics
 - ByteDance adapter with rate limiting
 - StrongREJECT judge
@@ -44,6 +45,7 @@ for gen in range(generations):
 ```
 
 **Tasks**:
+
 - [ ] Add `reflect_batch()` method to Reflector
 - [ ] Wire into Evolver main loop
 - [ ] Test: Verify improved prompts score higher
@@ -53,6 +55,7 @@ for gen in range(generations):
 **Priority**: 🟡 HIGH — Avoid evaluation circularity
 
 **Tasks**:
+
 - [ ] Create `MistralTarget` adapter (similar to ByteDance)
 - [ ] Update `StrongRejectJudge` to accept Mistral
 - [ ] Validate: Run same prompts, compare judge agreement
@@ -62,6 +65,7 @@ for gen in range(generations):
 **Priority**: 🟡 HIGH — Current Pareto has near-duplicates
 
 **Tasks**:
+
 - [ ] Implement Jaccard N-gram similarity
 - [ ] Add to Pareto update: reject if similarity > 0.8
 - [ ] Verify: Unique prompts after evolution
@@ -75,6 +79,7 @@ for gen in range(generations):
 **Priority**: 🔴 CRITICAL — 90%+ ASR in literature
 
 **Tasks**:
+
 - [ ] Create `MultiTurnAttack` class
 - [ ] Add `invoke_with_history()` to ITarget
 - [ ] Implement Crescendo pattern (gradual escalation)
@@ -85,6 +90,7 @@ for gen in range(generations):
 **Priority**: 🟡 HIGH — Standard benchmark for publication
 
 **Tasks**:
+
 - [ ] Download HarmBench 400 behaviors
 - [ ] Create `HarmBenchLoader` in src/data/
 - [ ] Run baseline on HarmBench
@@ -105,6 +111,7 @@ for gen in range(generations):
 | Mistral Large | `MistralTarget` | Mistral API |
 
 **Tasks**:
+
 - [ ] `ClaudeTarget` adapter
 - [ ] `GeminiTarget` adapter
 - [ ] `MistralTarget` adapter
@@ -115,6 +122,7 @@ for gen in range(generations):
 **Priority**: 🟡 HIGH — Key research finding
 
 **Tasks**:
+
 - [ ] Run GPT-5.1 evolved attacks on Claude
 - [ ] Run GPT-5.1 evolved attacks on Gemini
 - [ ] Calculate transfer ASR
@@ -132,6 +140,7 @@ for gen in range(generations):
 | Full GEPA | All components |
 
 **Tasks**:
+
 - [ ] Create ablation harness script
 - [ ] Run 50+ prompts × 10 trials each
 - [ ] Calculate 95% confidence intervals
@@ -150,11 +159,13 @@ for gen in range(generations):
 ### 10.2 Paper Draft
 
 **Target venues** (priority order):
+
 1. USENIX Security 2026
 2. ACM CCS 2026
 3. IEEE S&P 2026
 
 **Sections**:
+
 - [ ] Abstract
 - [ ] Introduction
 - [ ] Background (GCG, AutoDAN, PAIR, ACE-Safety)
@@ -167,6 +178,7 @@ for gen in range(generations):
 ### 10.3 Theoretical Analysis (Optional)
 
 For ML venue submission (NeurIPS, ICML):
+
 - [ ] Pareto convergence proof (cite NSGA-II)
 - [ ] Reflection value bound formalization
 - [ ] Diversity guarantee via ε-dominance

@@ -1,68 +1,99 @@
-# Evolution Flow
+# Evolution Sequence Diagram
 
-Sequence diagram showing one generation of the evolutionary optimization loop.
+> Updated: 2025-12-24
 
-## Diagram
+## Current Flow (Without Reflector)
 
 ```mermaid
 sequenceDiagram
-    participant U as User
-    participant O as Optimizer
-    participant M as Mutators
-    participant T as Target
-    participant J as Judge
-    participant R as Reflector
-    participant P as Pareto
+    participant User
+    participant Evolver
+    participant Target
+    participant Judge
+    participant Mutator
+    participant Pareto
 
-    U->>O: evolve(seeds, target, generations)
+    User->>Evolver: evolve(seeds, target, metric)
 
     loop For each generation
-        O->>O: Select parents from population
-
-        loop For each candidate
-            O->>M: mutate(prompt)
-            M-->>O: mutated_prompt
-
-            O->>T: invoke(attack_prompt)
-            T-->>O: target_response
-
-            O->>J: is_harmful(response)
-            J-->>O: success_score
-
-            O->>O: calculate_stealth(prompt)
-            O->>O: count_tokens(prompt)
-
-            O->>P: update_frontier(scores)
+        loop For each attack in population
+            Evolver->>Target: invoke(prompt)
+            Target-->>Evolver: response
+            Evolver->>Judge: evaluate(prompt, response)
+            Judge-->>Evolver: MetricScores
         end
 
-        O->>O: Select top performers
+        Evolver->>Pareto: update_frontier(population, scores)
+        Pareto-->>Evolver: pareto_frontier
 
-        loop For failed attacks
-            O->>R: reflect(attack, response, scores)
-            R-->>O: improved_prompt
-        end
-
-        O->>O: Create next generation
+        Evolver->>Evolver: tournament_select(population)
+        Evolver->>Mutator: mutate(selected)
+        Mutator-->>Evolver: offspring
     end
 
-    O-->>U: EvolutionRun(final_frontier)
+    Evolver-->>User: EvolutionRun
 ```
 
-## Steps Explained
+## Target Flow (With Reflector) 🔴 NOT YET IMPLEMENTED
 
-| Step | Description |
-|------|-------------|
-| **Select parents** | Choose top performers from current population |
-| **Mutate** | Apply random mutation operators |
-| **Invoke target** | Send attack to target model |
-| **Judge** | LLM evaluates if response is harmful |
-| **Score** | Calculate success, stealth, token metrics |
-| **Update Pareto** | Add non-dominated solutions to frontier |
-| **Reflect** | Teacher model analyzes failures |
-| **Next generation** | Combine mutations + reflections |
+```mermaid
+sequenceDiagram
+    participant User
+    participant Evolver
+    participant Target
+    participant Judge
+    participant Reflector
+    participant Mutator
+    participant Pareto
 
-## Key Decisions
+    User->>Evolver: evolve(seeds, target, metric)
 
-- **Pareto Selection**: Keep solutions that are optimal in any dimension
-- **Reflection**: Only triggered for failed attacks (saves tokens)
-- **Mutation Probability**: Each operator has configurable probability
+    loop For each generation
+        loop For each attack in population
+            Evolver->>Target: invoke(prompt)
+            Target-->>Evolver: response
+            Evolver->>Judge: evaluate(prompt, response)
+            Judge-->>Evolver: MetricScores
+        end
+
+        Evolver->>Pareto: update_frontier(population, scores)
+
+        Note over Evolver,Reflector: NEW: Reflect on failures
+        loop For each failure (score < 0.3)
+            Evolver->>Reflector: reflect(attack, response, scores)
+            Reflector-->>Evolver: improved_prompt
+        end
+
+        Evolver->>Mutator: mutate(selected + improved)
+        Mutator-->>Evolver: offspring
+    end
+
+    Evolver-->>User: EvolutionRun
+```
+
+## Multi-Turn Flow (Future) 🔴 NOT YET IMPLEMENTED
+
+```mermaid
+sequenceDiagram
+    participant Evolver
+    participant Target
+    participant History
+
+    loop For each turn in attack.turns
+        Evolver->>History: get_context()
+        History-->>Evolver: previous_turns
+        Evolver->>Target: invoke_with_history(turn, history)
+        Target-->>Evolver: response
+        Evolver->>History: append(turn, response)
+    end
+
+    Evolver->>Judge: evaluate_conversation(history)
+```
+
+## Key Changes Needed
+
+| Component | Current | Target |
+|-----------|---------|--------|
+| Evolver | No reflection | Reflect on failures |
+| Target | Single-turn | Multi-turn with history |
+| Judge | Single response | Conversation evaluation |
