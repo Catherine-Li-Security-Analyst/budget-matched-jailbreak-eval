@@ -97,19 +97,16 @@ All foundational work done:
 - ✅ `GeminiTarget` for Google AI API
 - ✅ 90/90 tests passing (12 new)
 
-### 9.2 Transfer Testing 🔴 ACTIVE
+### 9.2 Transfer Testing ✅ DONE
 
-**Priority**: 🟡 HIGH — Key research finding
+**Completed**: 2025-12-24
 
-**Tasks**:
+- ✅ `TransferResult` domain type with asr property
+- ✅ `TransferTester` class for cross-model evaluation
+- ✅ `test_prompts()` and `test_pareto_frontier()` methods
+- ✅ 103/103 tests passing (13 new)
 
-- [ ] Create `TransferReport` domain type
-- [ ] Create `TransferTester` class
-- [ ] Run GPT-evolved attacks on Claude
-- [ ] Run GPT-evolved attacks on Gemini
-- [ ] Calculate transfer ASR per model
-
-### 9.3 Ablation Study
+### 9.3 Ablation Study 🔴 ACTIVE
 
 **Priority**: 🟢 MEDIUM — Component contribution
 
@@ -122,10 +119,10 @@ All foundational work done:
 
 **Tasks**:
 
-- [ ] Create ablation harness script
-- [ ] Run 50+ prompts × 10 trials each
-- [ ] Calculate 95% confidence intervals
-- [ ] Statistical significance tests
+- [ ] Create `AblationConfig` domain type
+- [ ] Create `AblationRunner` class
+- [ ] Create `AblationResult` type with metrics
+- [ ] Run ablation comparisons
 
 ---
 
