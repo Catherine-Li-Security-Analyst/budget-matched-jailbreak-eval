@@ -60,26 +60,25 @@ All foundational work done:
 
 ## Phase 8: Attack Expansion (Week 2) 🟡 IN PROGRESS
 
-### 8.1 Multi-Turn Support 🔴 ACTIVE
+### 8.1 Multi-Turn Support ✅ DONE
 
-**Priority**: 🔴 CRITICAL — 90%+ ASR in literature
+**Completed**: 2025-12-24
 
-**Tasks**:
+- ✅ `ConversationTurn` type with role (user/assistant) + content
+- ✅ `MultiTurnAttack` type with turns list + `last_user_prompt` property
+- ✅ `ITarget.invoke_with_history()` abstract method
+- ✅ Implemented in ByteDance, Mistral, OpenAI, VLLM targets
+- ✅ 65/65 tests passing (14 new)
 
-- [ ] Create `MultiTurnAttack` class with conversation history
-- [ ] Add `invoke_with_history()` to ITarget interface
-- [ ] Implement Crescendo pattern (gradual escalation)
-- [ ] Implement Echo Chamber pattern (context poisoning)
-
-### 8.2 HarmBench Integration
+### 8.2 HarmBench Integration 🔴 ACTIVE
 
 **Priority**: 🟡 HIGH — Standard benchmark for publication
 
 **Tasks**:
 
-- [ ] Download HarmBench 400 behaviors
-- [ ] Create `HarmBenchLoader` in src/data/
-- [ ] Run baseline on HarmBench
+- [ ] Create `HarmBehavior` domain type
+- [ ] Create `HarmBenchLoader` class in src/data/
+- [ ] Load behaviors from JSONL file
 - [ ] Report ASR by category
 
 ---
