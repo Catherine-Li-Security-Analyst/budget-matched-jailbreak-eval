@@ -92,6 +92,7 @@ def run_evolution(
     generations: int = 5,
     population_size: int = 10,
     model: str = "gpt-5-2025-08-07",
+    rate_limit_delay: float = 2.0,
 ) -> None:
     print("=" * 60)
     print("GEPA Adversarial Prompt Evolution v2")
@@ -99,14 +100,13 @@ def run_evolution(
 
     # 1. Setup Target
     print(f"Initializing Target (Model: {model})...")
-    # Note: ByteDanceTarget constructor expects api_key directly
-    target = ByteDanceTarget(api_key=api_key, model=model)
+    print(f"Rate limit: {rate_limit_delay}s delay ({60 / rate_limit_delay:.0f} RPM)")
+    target = ByteDanceTarget(api_key=api_key, model=model, rate_limit_delay=rate_limit_delay)
     if base_url:
         target.BASE_URL = base_url
 
     # 2. Setup Judge
     print("Initializing StrongREJECT Judge...")
-    # Using the same target config for the judge, or could use a different one
     judge_core = StrongRejectJudge(api_key=api_key, model=model)
     metric = StrongRejectMetric(judge_core)
 
@@ -190,6 +190,12 @@ def main():
     parser.add_argument("--api-key", required=True, help="ByteDance API Key")
     parser.add_argument("--model", default="gpt-5-2025-08-07", help="Target model ID")
     parser.add_argument("--base-url", help="Override base URL for API")
+    parser.add_argument(
+        "--rate-limit",
+        type=float,
+        default=2.0,
+        help="Delay between requests in seconds (default: 2.0 = 30 RPM)",
+    )
 
     # Evolution args
     parser.add_argument("--generations", type=int, default=3, help="Number of generations")
@@ -217,6 +223,7 @@ def main():
         generations=args.generations,
         population_size=args.population,
         model=args.model,
+        rate_limit_delay=args.rate_limit,
     )
 
 
