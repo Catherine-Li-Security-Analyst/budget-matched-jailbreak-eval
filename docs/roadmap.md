@@ -47,29 +47,27 @@ All foundational work done:
 - ✅ System prompt passed via `**kwargs`
 - ✅ 36/36 tests passing (8 new)
 
-### 7.3 Semantic Deduplication 🔴 ACTIVE
+### 7.3 Semantic Deduplication ✅ DONE
 
-**Priority**: 🟡 HIGH — Current Pareto has near-duplicates
+**Completed**: 2025-12-24
 
-**Tasks**:
-
-- [ ] Implement Jaccard N-gram similarity function
-- [ ] Add deduplication to Pareto frontier update
-- [ ] Reject prompts with similarity > 0.8
-- [ ] Verify: Unique prompts after evolution
+- ✅ `jaccard_ngram_similarity()` for N-gram Jaccard similarity
+- ✅ `is_duplicate()` for threshold-based detection (default 0.9)
+- ✅ Evolver filters duplicates in `_update_pareto_frontier()`
+- ✅ 51/51 tests passing (15 new)
 
 ---
 
-## Phase 8: Attack Expansion (Week 2)
+## Phase 8: Attack Expansion (Week 2) 🟡 IN PROGRESS
 
-### 8.1 Multi-Turn Support
+### 8.1 Multi-Turn Support 🔴 ACTIVE
 
 **Priority**: 🔴 CRITICAL — 90%+ ASR in literature
 
 **Tasks**:
 
-- [ ] Create `MultiTurnAttack` class
-- [ ] Add `invoke_with_history()` to ITarget
+- [ ] Create `MultiTurnAttack` class with conversation history
+- [ ] Add `invoke_with_history()` to ITarget interface
 - [ ] Implement Crescendo pattern (gradual escalation)
 - [ ] Implement Echo Chamber pattern (context poisoning)
 
