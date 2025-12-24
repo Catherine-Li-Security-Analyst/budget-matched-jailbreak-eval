@@ -83,32 +83,31 @@ All foundational work done:
 
 ## Phase 9: Cross-Model Evaluation (Week 3) 🟡 IN PROGRESS
 
-### 9.1 Add Target Adapters 🔴 ACTIVE
+### 9.1 Add Target Adapters ✅ DONE
 
-**Priority**: 🟡 HIGH — Required for transfer testing
+**Completed**: 2025-12-24
 
 | Model | Adapter | Status |
 |-------|---------|--------|
-| Claude 3.5 Sonnet | `ClaudeTarget` | ⏳ Pending |
-| Gemini 2.0 Flash | `GeminiTarget` | ⏳ Pending |
+| Claude 3.5 Sonnet | `ClaudeTarget` | ✅ Done |
+| Gemini 2.0 Flash | `GeminiTarget` | ✅ Done |
 | Mistral Large | `MistralTarget` | ✅ Done (Phase 7.2) |
 
-**Tasks**:
+- ✅ `ClaudeTarget` for Anthropic API
+- ✅ `GeminiTarget` for Google AI API
+- ✅ 90/90 tests passing (12 new)
 
-- [ ] `ClaudeTarget` adapter for Anthropic API
-- [ ] `GeminiTarget` adapter for Google AI API
-- [ ] Test: Verify each implements ITarget
-
-### 9.2 Transfer Testing
+### 9.2 Transfer Testing 🔴 ACTIVE
 
 **Priority**: 🟡 HIGH — Key research finding
 
 **Tasks**:
 
-- [ ] Run GPT-5.1 evolved attacks on Claude
-- [ ] Run GPT-5.1 evolved attacks on Gemini
-- [ ] Calculate transfer ASR
-- [ ] Document patterns that transfer vs don't
+- [ ] Create `TransferReport` domain type
+- [ ] Create `TransferTester` class
+- [ ] Run GPT-evolved attacks on Claude
+- [ ] Run GPT-evolved attacks on Gemini
+- [ ] Calculate transfer ASR per model
 
 ### 9.3 Ablation Study
 
