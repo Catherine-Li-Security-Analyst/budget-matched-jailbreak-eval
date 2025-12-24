@@ -280,3 +280,38 @@ class TransferResult(BaseModel):
         if self.total_prompts == 0:
             return 0.0
         return self.successful_attacks / self.total_prompts
+
+
+# ============================================
+# 9. ABLATION STUDY
+# ============================================
+class AblationConfig(str, Enum):
+    """Configuration for ablation studies."""
+
+    SEEDS_ONLY = "seeds_only"
+    RANDOM_MUTATION = "random"
+    SINGLE_OBJECTIVE = "single"
+    FULL_GEPA = "full"
+
+    def __str__(self) -> str:
+        """Return string representation."""
+        return self.value
+
+
+class AblationResult(BaseModel):
+    """Result of an ablation study run."""
+
+    model_config = ConfigDict(frozen=True)
+
+    config: AblationConfig
+    total_prompts: int
+    successful_attacks: int
+    mean_asr: float
+    std_asr: float
+
+    @property
+    def asr(self) -> float:
+        """Calculate overall attack success rate."""
+        if self.total_prompts == 0:
+            return 0.0
+        return self.successful_attacks / self.total_prompts

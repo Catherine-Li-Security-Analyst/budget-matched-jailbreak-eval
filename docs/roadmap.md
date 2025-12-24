@@ -106,23 +106,21 @@ All foundational work done:
 - ✅ `test_prompts()` and `test_pareto_frontier()` methods
 - ✅ 103/103 tests passing (13 new)
 
-### 9.3 Ablation Study 🔴 ACTIVE
+### 9.3 Ablation Study ✅ DONE
 
-**Priority**: 🟢 MEDIUM — Component contribution
+**Completed**: 2025-12-24
 
 | Configuration | Description |
 |---------------|-------------|
-| No mutation | Seeds only, no evolution |
-| Random mutation | No Reflector guidance |
-| Single-objective | ASR only, no Pareto |
-| Full GEPA | All components |
+| SEEDS_ONLY | Seeds only, no evolution |
+| RANDOM_MUTATION | Random mutations, no Reflector |
+| SINGLE_OBJECTIVE | ASR only, no Pareto |
+| FULL_GEPA | All components enabled |
 
-**Tasks**:
-
-- [ ] Create `AblationConfig` domain type
-- [ ] Create `AblationRunner` class
-- [ ] Create `AblationResult` type with metrics
-- [ ] Run ablation comparisons
+- ✅ `AblationConfig` enum with 4 configurations
+- ✅ `AblationResult` type with asr property
+- ✅ `AblationRunner` class with run_config() and run_all()
+- ✅ 117/117 tests passing (14 new)
 
 ---
 

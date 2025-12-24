@@ -1,3 +1,4 @@
+from .ablation import AblationRunner
 from .transfer import TransferTester
 
-__all__ = ["TransferTester"]
+__all__ = ["AblationRunner", "TransferTester"]
