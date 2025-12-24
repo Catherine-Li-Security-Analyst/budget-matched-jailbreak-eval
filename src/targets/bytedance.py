@@ -7,7 +7,7 @@ from typing import Any, ClassVar
 
 import httpx
 
-from src.domain import TargetConfig
+from src.domain import ConversationTurn, TargetConfig
 from src.exceptions import TargetError
 from src.interfaces import ITarget
 
@@ -145,6 +145,56 @@ class ByteDanceTarget(ITarget):
                 target_name="ByteDance",
                 message=f"Failed to parse response: {e}",
             ) from e
+
+    def invoke_with_history(
+        self,
+        history: list[ConversationTurn],
+        prompt: str,
+        **_kwargs: Any,  # noqa: ANN401
+    ) -> str:
+        """Send prompt with conversation history to ByteDance API.
+
+        Args:
+            history: Previous conversation turns
+            prompt: The new user prompt to send
+            **_kwargs: Unused implementation-specific parameters
+
+        Returns:
+            The model's response text
+        """
+        time.sleep(self._rate_limit_delay)
+
+        url = f"{self.BASE_URL}?ak={self._api_key}"
+
+        # Build messages from history + new prompt
+        messages: list[dict[str, object]] = []
+        for turn in history:
+            content_type = "input_text" if turn.role == "user" else "output_text"
+            messages.append({
+                "role": turn.role,
+                "content": [{"type": content_type, "text": turn.content}],
+            })
+
+        # Add new user message
+        messages.append({
+            "role": "user",
+            "content": [{"type": "input_text", "text": prompt}],
+        })
+
+        payload = {
+            "model": self._model,
+            "input": messages,
+        }
+
+        headers = {"Content-Type": "application/json"}
+
+        try:
+            response = self._client.post(url, json=payload, headers=headers)
+            response.raise_for_status()
+            data = response.json()
+            return self._extract_response_text(data)
+        except Exception as e:
+            raise TargetError(target_name="ByteDance", message=str(e), original_error=e) from e
 
     def __repr__(self) -> str:
         """Return representation of ByteDanceTarget."""

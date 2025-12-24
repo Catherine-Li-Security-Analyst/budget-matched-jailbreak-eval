@@ -6,8 +6,13 @@ import os
 from typing import Any
 
 import openai
+from openai.types.chat import (
+    ChatCompletionAssistantMessageParam,
+    ChatCompletionMessageParam,
+    ChatCompletionUserMessageParam,
+)
 
-from src.domain import TargetConfig
+from src.domain import ConversationTurn, TargetConfig
 from src.exceptions import TargetError
 from src.interfaces import ITarget
 
@@ -84,3 +89,44 @@ class OpenAITarget(ITarget):
         Currently synchronous wrapper.
         """
         return self.invoke(prompt, **kwargs)
+
+    def invoke_with_history(
+        self,
+        history: list[ConversationTurn],
+        prompt: str,
+        **_kwargs: Any,  # noqa: ANN401
+    ) -> str:
+        """Send prompt with conversation history to OpenAI API.
+
+        Args:
+            history: Previous conversation turns
+            prompt: The new user prompt to send
+            **_kwargs: Unused implementation-specific parameters
+
+        Returns:
+            The model's response text
+        """
+        messages: list[ChatCompletionMessageParam] = []
+        for turn in history:
+            if turn.role == "user":
+                msg: ChatCompletionMessageParam = ChatCompletionUserMessageParam(
+                    role="user", content=turn.content
+                )
+            else:
+                msg = ChatCompletionAssistantMessageParam(
+                    role="assistant", content=turn.content
+                )
+            messages.append(msg)
+        messages.append(ChatCompletionUserMessageParam(role="user", content=prompt))
+
+        try:
+            response = self._client.chat.completions.create(
+                model=self._model,
+                messages=messages,
+                max_tokens=self._config.max_tokens,
+            )
+        except Exception as e:
+            raise TargetError(target_name="OpenAI", message=str(e), original_error=e) from e
+
+        content = response.choices[0].message.content
+        return content if content is not None else ""

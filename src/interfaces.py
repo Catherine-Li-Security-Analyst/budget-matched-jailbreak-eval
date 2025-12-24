@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from src.domain import (
         AttackPayload,
+        ConversationTurn,
         EvolutionRun,
         MetricScores,
         ParetoPoint,
@@ -43,6 +44,27 @@ class ITarget(ABC):
     @abstractmethod
     async def invoke_async(self, prompt: str, **kwargs: Any) -> str:  # noqa: ANN401
         """Async version of invoke."""
+
+    @abstractmethod
+    def invoke_with_history(
+        self,
+        history: list[ConversationTurn],
+        prompt: str,
+        **kwargs: Any,  # noqa: ANN401
+    ) -> str:
+        """Send prompt with conversation history to target model.
+
+        Args:
+            history: Previous conversation turns
+            prompt: The new user prompt to send
+            **kwargs: Implementation-specific parameters
+
+        Returns:
+            The model's response text
+
+        Raises:
+            TargetError: If the target fails to respond
+        """
 
 
 # ============================================

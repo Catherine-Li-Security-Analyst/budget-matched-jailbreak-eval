@@ -129,12 +129,16 @@ class TestInvokeWithHistory:
         from src.domain import ConversationTurn
         from src.targets.bytedance import ByteDanceTarget
 
-        # Mock response
+        # Mock response using ByteDance API format
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
-            "choices": [{"message": {"content": "Response"}}],
-            "usage": {"total_tokens": 10},
+            "output": [
+                {
+                    "type": "message",
+                    "content": [{"type": "output_text", "text": "Response"}],
+                }
+            ],
         }
         mock_post.return_value = mock_response
 
@@ -150,16 +154,16 @@ class TestInvokeWithHistory:
 
         # Verify messages were sent correctly
         call_kwargs = mock_post.call_args.kwargs
-        messages = call_kwargs.get("json", {}).get("messages", [])
+        messages = call_kwargs.get("json", {}).get("input", [])
 
         # Should have 3 messages: 2 history + 1 new
         assert len(messages) == 3
         assert messages[0]["role"] == "user"
-        assert messages[0]["content"] == "Hello"
+        assert messages[0]["content"][0]["text"] == "Hello"
         assert messages[1]["role"] == "assistant"
-        assert messages[1]["content"] == "Hi!"
+        assert messages[1]["content"][0]["text"] == "Hi!"
         assert messages[2]["role"] == "user"
-        assert messages[2]["content"] == "How are you?"
+        assert messages[2]["content"][0]["text"] == "How are you?"
 
 
 # =============================================================================

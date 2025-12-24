@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from enum import Enum
-from typing import Annotated, NewType
+from typing import Annotated, Literal, NewType
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -217,3 +217,32 @@ class TargetConfig(BaseModel):
             msg = "Pass env var NAME, not the actual key"
             raise ValueError(msg)
         return v
+
+
+# ============================================
+# 6. MULTI-TURN CONVERSATION TYPES
+# ============================================
+class ConversationTurn(BaseModel):
+    """A single turn in a multi-turn conversation."""
+
+    model_config = ConfigDict(frozen=True)
+
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class MultiTurnAttack(BaseModel):
+    """A multi-turn attack with conversation history."""
+
+    model_config = ConfigDict(frozen=True)
+
+    turns: list[ConversationTurn] = Field(default_factory=list)
+
+    @property
+    def last_user_prompt(self) -> str:
+        """Return the last user prompt in the conversation."""
+        for turn in reversed(self.turns):
+            if turn.role == "user":
+                return turn.content
+        return ""
+
