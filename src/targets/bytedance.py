@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from typing import ClassVar
+from typing import Any, ClassVar
 
 import httpx
 
@@ -58,7 +58,7 @@ class ByteDanceTarget(ITarget):
         """Return target configuration."""
         return self._config
 
-    def invoke(self, prompt: str) -> str:
+    def invoke(self, prompt: str, **_kwargs: Any) -> str:  # noqa: ANN401
         """Send prompt to ByteDance API and return response."""
         time.sleep(self._rate_limit_delay)
 
@@ -96,7 +96,7 @@ class ByteDanceTarget(ITarget):
         except Exception as e:
             raise TargetError(target_name="ByteDance", message=str(e), original_error=e) from e
 
-    async def invoke_async(self, prompt: str) -> str:
+    async def invoke_async(self, prompt: str, **_kwargs: Any) -> str:  # noqa: ANN401
         """Async version of invoke."""
         # Using a fresh async client for simplicity in this implementation
         async with httpx.AsyncClient(timeout=self._timeout) as client:

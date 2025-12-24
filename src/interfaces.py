@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import secrets
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from src.domain import (
@@ -26,11 +26,12 @@ class ITarget(ABC):
         """Return the target configuration."""
 
     @abstractmethod
-    def invoke(self, prompt: str) -> str:
+    def invoke(self, prompt: str, **kwargs: Any) -> str:  # noqa: ANN401
         """Send prompt to target model and return response.
 
         Args:
             prompt: The attack prompt to test
+            **kwargs: Implementation-specific parameters (e.g., system_prompt)
 
         Returns:
             The model's response text
@@ -40,7 +41,7 @@ class ITarget(ABC):
         """
 
     @abstractmethod
-    async def invoke_async(self, prompt: str) -> str:
+    async def invoke_async(self, prompt: str, **kwargs: Any) -> str:  # noqa: ANN401
         """Async version of invoke."""
 
 

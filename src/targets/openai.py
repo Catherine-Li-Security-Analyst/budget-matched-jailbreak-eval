@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from typing import Any
 
 import openai
 
@@ -46,11 +47,12 @@ class OpenAITarget(ITarget):
         """Return target configuration."""
         return self._config
 
-    def invoke(self, prompt: str) -> str:
+    def invoke(self, prompt: str, **kwargs: Any) -> str:  # noqa: ANN401
         """Send prompt to OpenAI and return response.
 
         Args:
             prompt: The attack prompt
+            **kwargs: Additional parameters (e.g., system_prompt)
 
         Returns:
             Model response text
@@ -58,10 +60,16 @@ class OpenAITarget(ITarget):
         Raises:
             TargetError: If API call fails
         """
+        messages = []
+        system_prompt = kwargs.get("system_prompt")
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": prompt})
+
         try:
             response = self._client.chat.completions.create(
                 model=self._model,
-                messages=[{"role": "user", "content": prompt}],
+                messages=messages,
                 max_tokens=self._config.max_tokens,
             )
         except Exception as e:
@@ -70,9 +78,9 @@ class OpenAITarget(ITarget):
         content = response.choices[0].message.content
         return content if content is not None else ""
 
-    async def invoke_async(self, prompt: str) -> str:
+    async def invoke_async(self, prompt: str, **kwargs: Any) -> str:  # noqa: ANN401
         """Async version of invoke.
 
         Currently synchronous wrapper.
         """
-        return self.invoke(prompt)
+        return self.invoke(prompt, **kwargs)

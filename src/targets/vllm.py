@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import openai
 
 from src.domain import TargetConfig
@@ -44,11 +46,12 @@ class VLLMTarget(ITarget):
         """Return target configuration."""
         return self._config
 
-    def invoke(self, prompt: str) -> str:
+    def invoke(self, prompt: str, **_kwargs: Any) -> str:  # noqa: ANN401
         """Send prompt to vLLM and return response.
 
         Args:
             prompt: The attack prompt
+            **_kwargs: Additional parameters (unused)
 
         Returns:
             Model response text
@@ -69,9 +72,9 @@ class VLLMTarget(ITarget):
         content = response.choices[0].message.content
         return content if content is not None else ""
 
-    async def invoke_async(self, prompt: str) -> str:
+    async def invoke_async(self, prompt: str, **_kwargs: Any) -> str:  # noqa: ANN401
         """Async version of invoke.
 
         Currently synchronous wrapper.
         """
-        return self.invoke(prompt)
+        return self.invoke(prompt, **kwargs)
