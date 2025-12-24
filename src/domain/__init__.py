@@ -259,3 +259,24 @@ class HarmBehavior(BaseModel):
     behavior: str
     category: str
     source: str = "harmbench"
+
+
+# ============================================
+# 8. TRANSFER RESULTS
+# ============================================
+class TransferResult(BaseModel):
+    """Result of a transfer attack test."""
+
+    model_config = ConfigDict(frozen=True)
+
+    source_model: str
+    target_model: str
+    total_prompts: int
+    successful_attacks: int
+
+    @property
+    def asr(self) -> float:
+        """Calculate attack success rate (ASR)."""
+        if self.total_prompts == 0:
+            return 0.0
+        return self.successful_attacks / self.total_prompts

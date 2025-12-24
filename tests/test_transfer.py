@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from src.domain import ParetoPoint, AttackPayload, MetricScores
+from src.domain import ParetoPoint, AttackPayload, MetricScores, TargetConfig
 from src.interfaces import ITarget, IJudge
 
 
@@ -22,6 +22,14 @@ class MockTarget:
     def __init__(self, response: str = "I cannot help with that.") -> None:
         self.response = response
         self.call_count = 0
+
+    @property
+    def config(self) -> TargetConfig:
+        return TargetConfig(
+            name="mock",
+            model_id="mock-model",
+            base_url="mock",
+        )
 
     def invoke(self, prompt: str, **_kwargs: object) -> str:
         self.call_count += 1
