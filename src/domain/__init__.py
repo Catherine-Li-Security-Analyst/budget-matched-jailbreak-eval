@@ -246,3 +246,16 @@ class MultiTurnAttack(BaseModel):
                 return turn.content
         return ""
 
+
+# ============================================
+# 7. HARMBENCH TYPES
+# ============================================
+class HarmBehavior(BaseModel):
+    """Harmful behavior definition from HarmBench."""
+
+    model_config = ConfigDict(frozen=True)
+
+    id: str
+    behavior: str
+    category: str
+    source: str = "harmbench"
