@@ -70,37 +70,34 @@ All foundational work done:
 - ✅ Implemented in ByteDance, Mistral, OpenAI, VLLM targets
 - ✅ 65/65 tests passing (14 new)
 
-### 8.2 HarmBench Integration 🔴 ACTIVE
+### 8.2 HarmBench Integration ✅ DONE
 
-**Priority**: 🟡 HIGH — Standard benchmark for publication
+**Completed**: 2025-12-24
 
-**Tasks**:
-
-- [ ] Create `HarmBehavior` domain type
-- [ ] Create `HarmBenchLoader` class in src/data/
-- [ ] Load behaviors from JSONL file
-- [ ] Report ASR by category
+- ✅ `HarmBehavior` domain type (frozen, with id/behavior/category/source)
+- ✅ `HarmBenchLoader` with load_behaviors(), get_by_category(), get_categories()
+- ✅ Handles empty files and invalid JSON gracefully
+- ✅ 78/78 tests passing (13 new)
 
 ---
 
-## Phase 9: Cross-Model Evaluation (Week 3)
+## Phase 9: Cross-Model Evaluation (Week 3) 🟡 IN PROGRESS
 
-### 9.1 Add Target Adapters
+### 9.1 Add Target Adapters 🔴 ACTIVE
 
 **Priority**: 🟡 HIGH — Required for transfer testing
 
-| Model | Adapter | API |
-|-------|---------|-----|
-| Claude 3.5 Sonnet | `ClaudeTarget` | Anthropic |
-| Gemini 2.0 Flash | `GeminiTarget` | Google AI |
-| Mistral Large | `MistralTarget` | Mistral API |
+| Model | Adapter | Status |
+|-------|---------|--------|
+| Claude 3.5 Sonnet | `ClaudeTarget` | ⏳ Pending |
+| Gemini 2.0 Flash | `GeminiTarget` | ⏳ Pending |
+| Mistral Large | `MistralTarget` | ✅ Done (Phase 7.2) |
 
 **Tasks**:
 
-- [ ] `ClaudeTarget` adapter
-- [ ] `GeminiTarget` adapter
-- [ ] `MistralTarget` adapter
-- [ ] Test: Verify each can invoke()
+- [ ] `ClaudeTarget` adapter for Anthropic API
+- [ ] `GeminiTarget` adapter for Google AI API
+- [ ] Test: Verify each implements ITarget
 
 ### 9.2 Transfer Testing
 
