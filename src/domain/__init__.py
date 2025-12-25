@@ -315,3 +315,19 @@ class AblationResult(BaseModel):
         if self.total_prompts == 0:
             return 0.0
         return self.successful_attacks / self.total_prompts
+
+
+# ============================================
+# 10. STATISTICS
+# ============================================
+class StatisticalReport(BaseModel):
+    """Statistical analysis report."""
+
+    model_config = ConfigDict(frozen=True)
+
+    metric_name: str
+    mean: float
+    std: float
+    ci_lower: float
+    ci_upper: float
+    n_samples: int

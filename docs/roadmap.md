@@ -126,21 +126,25 @@ All foundational work done:
 
 ## Phase 10: Publication (Week 4+) 🟡 IN PROGRESS
 
-### 10.1 Statistical Analysis 🔴 ACTIVE
+### 10.1 Statistical Analysis ✅ DONE
 
-**Priority**: 🟡 HIGH — Required for publication
+**Completed**: 2025-12-25
+
+- ✅ `StatisticalReport` domain type (frozen)
+- ✅ `StatsAnalyzer` class with bootstrap CI, Cohen's d, Wilcoxon
+- ✅ Pure Python implementation (no external stats deps)
+- ✅ 134/134 tests passing (17 new)
+
+### 10.2 Report Generation 🔴 ACTIVE
+
+**Priority**: 🟡 HIGH — Paper-ready output
 
 **Tasks**:
 
-- [ ] Create `StatisticalReport` domain type
-- [ ] Create `StatsAnalyzer` class
-- [ ] Implement bootstrap 95% CI calculation
-- [ ] Implement effect size (Cohen's d)
-- [ ] Implement Wilcoxon signed-rank test
-
-### 10.2 Paper Draft
-
-**Target venues** (priority order):
+- [ ] Create `ReportGenerator` class
+- [ ] Generate Markdown reports
+- [ ] Generate JSON reports
+- [ ] Include ablation comparisons
 
 1. USENIX Security 2026
 2. ACM CCS 2026
