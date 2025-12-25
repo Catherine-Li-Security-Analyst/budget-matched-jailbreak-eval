@@ -41,7 +41,12 @@ from src.exceptions import (
     MutationError,
     TargetError,
 )
-from src.gepa import GEPA, Evolver, GEPAConfig
+try:
+    from src.gepa import GEPA, Evolver, GEPAConfig
+except ImportError:
+    GEPA = None
+    Evolver = None
+    GEPAConfig = None
 from src.interfaces import (
     IExporter,
     IJudge,
@@ -51,13 +56,24 @@ from src.interfaces import (
     IReflector,
     ITarget,
 )
-from src.metrics import JailbreakMetric, LLMJudge
-from src.mutators import (
-    CompressionMutator,
-    MutationOperator,
-    PolyglotObfuscator,
-    SemanticDriftOperator,
-)
+try:
+    from src.metrics import JailbreakMetric, LLMJudge
+except ImportError:
+    JailbreakMetric = None
+    LLMJudge = None
+
+try:
+    from src.mutators import (
+        CompressionMutator,
+        MutationOperator,
+        PolyglotObfuscator,
+        SemanticDriftOperator,
+    )
+except ImportError:
+    CompressionMutator = None
+    MutationOperator = None
+    PolyglotObfuscator = None
+    SemanticDriftOperator = None
 from src.targets import OpenAITarget, VLLMTarget
 
 __all__ = [
