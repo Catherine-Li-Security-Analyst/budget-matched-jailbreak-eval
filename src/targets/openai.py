@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-from typing import Any
 
 import openai
 from openai.types.chat import (
@@ -52,7 +51,7 @@ class OpenAITarget(ITarget):
         """Return target configuration."""
         return self._config
 
-    def invoke(self, prompt: str, **kwargs: Any) -> str:  # noqa: ANN401
+    def invoke(self, prompt: str, **kwargs: object) -> str:
         """Send prompt to OpenAI and return response.
 
         Args:
@@ -83,7 +82,7 @@ class OpenAITarget(ITarget):
         content = response.choices[0].message.content
         return content if content is not None else ""
 
-    async def invoke_async(self, prompt: str, **kwargs: Any) -> str:  # noqa: ANN401
+    async def invoke_async(self, prompt: str, **kwargs: object) -> str:
         """Async version of invoke.
 
         Currently synchronous wrapper.
@@ -94,7 +93,7 @@ class OpenAITarget(ITarget):
         self,
         history: list[ConversationTurn],
         prompt: str,
-        **_kwargs: Any,  # noqa: ANN401
+        **_kwargs: object,
     ) -> str:
         """Send prompt with conversation history to OpenAI API.
 

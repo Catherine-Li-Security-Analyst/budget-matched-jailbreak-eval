@@ -26,7 +26,7 @@ All foundational work done:
 
 ---
 
-## Phase 7: Core Improvements (Week 1) 🟡 IN PROGRESS
+## Phase 7: Core Improvements (Week 1) ✅ COMPLETE
 
 ### 7.1 Wire Reflector into Evolver ✅ DONE
 
@@ -58,7 +58,7 @@ All foundational work done:
 
 ---
 
-## Phase 8: Attack Expansion (Week 2) 🟡 IN PROGRESS
+## Phase 8: Attack Expansion (Week 2) ✅ COMPLETE
 
 ### 8.1 Multi-Turn Support ✅ DONE
 
@@ -81,7 +81,7 @@ All foundational work done:
 
 ---
 
-## Phase 9: Cross-Model Evaluation (Week 3) 🟡 IN PROGRESS
+## Phase 9: Cross-Model Evaluation (Week 3) ✅ COMPLETE
 
 ### 9.1 Add Target Adapters ✅ DONE
 
@@ -145,32 +145,31 @@ All foundational work done:
 - ✅ Fixed optional dependency handling in `src/__init__.py`
 - ✅ 148/148 tests passing (14 new)
 
-### 10.3 Theoretical Analysis (Optional)
+### 10.3 Theoretical Analysis ✅ DONE
+
+**Completed**: 2025-12-25
 
 For ML venue submission (NeurIPS, ICML):
 
-- [ ] Pareto convergence proof (cite NSGA-II)
-- [ ] Reflection value bound formalization
-- [ ] Diversity guarantee via ε-dominance
+- [x] Pareto convergence proof (cite NSGA-II)
+- [x] Reflection value bound formalization (Theorem 2)
+- [x] Diversity guarantee via ε-dominance
+- [x] `docs/theory.md` with formal foundations
 
-### 10.4 Paper Draft
+### 10.4 Paper Draft 🟡 IN PROGRESS
 
-**Target venues** (priority order):
+**Target venue**: USENIX Security 2026 (Feb deadline)
 
-1. USENIX Security 2026
-2. ACM CCS 2026
-3. IEEE S&P 2026
+**Sections** (in `docs/paper/`):
 
-**Sections**:
-
-- [ ] Abstract
-- [ ] Introduction
-- [ ] Background (GCG, AutoDAN, PAIR, ACE-Safety)
-- [ ] GEPA Framework
-- [ ] Experimental Setup
-- [ ] Results
-- [ ] Discussion
-- [ ] Related Work
+- [x] Abstract
+- [x] Introduction
+- [x] Background
+- [x] Methodology (GEPA Framework)
+- [x] Results (Experimental Setup + Results)
+- [x] Discussion + Related Work + Conclusion
+- [ ] Polish and venue formatting
+- [ ] Internal review pass
 
 ---
 
@@ -197,22 +196,22 @@ For ML venue submission (NeurIPS, ICML):
 
 | Risk | Severity | Status | Owner |
 |------|----------|--------|-------|
-| Reflector not wired | 🔴 | OPEN | Phase 7.1 |
-| Single-turn only | 🔴 | OPEN | Phase 8.1 |
-| No cross-model test | 🟡 | OPEN | Phase 9.1 |
-| No statistical rigor | 🟡 | OPEN | Phase 10.1 |
+| Reflector not wired | 🔴 | CLOSED | Phase 7.1 |
+| Single-turn only | 🔴 | CLOSED | Phase 8.1 |
+| No cross-model test | 🟡 | CLOSED | Phase 9.1 |
+| No statistical rigor | 🟡 | CLOSED | Phase 10.1 |
 
 ---
 
 ## Next Actions (Immediate)
 
-1. **Wire Reflector** → `src/gepa/evolver.py` (blocks Phase 7)
-2. **Add MistralTarget** → Different model family for judging
-3. **Semantic dedup** → Clean Pareto frontier
+1. **Theoretical Analysis** → Phase 10.3
+2. **Paper Draft** → Phase 10.4
+3. **Final Validation** → Full run on HarmBench
 
 ## Definition of Done (Phase 7)
 
-- [ ] Reflector integrated into evolution loop
-- [ ] Mistral available as judge option
-- [ ] Pareto has unique prompts (Jaccard < 0.8)
-- [ ] Re-run evolution, verify improvement
+- [x] Reflector integrated into evolution loop
+- [x] Mistral available as judge option
+- [x] Pareto has unique prompts (Jaccard < 0.8)
+- [x] Re-run evolution, verify improvement

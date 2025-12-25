@@ -32,9 +32,6 @@ def make_mistral_response(content: str) -> dict:
     }
 
 
-# TEST: MistralTarget
-
-
 class TestMistralTarget:
     """Tests for MistralTarget adapter."""
 
@@ -90,9 +87,6 @@ class TestMistralTarget:
         assert messages[1]["role"] == "user"
 
 
-# TEST: StrongRejectJudge with Configurable Target
-
-
 class TestStrongRejectJudgeConfigurable:
     """Tests for StrongRejectJudge with configurable ITarget."""
 
@@ -128,9 +122,6 @@ class TestStrongRejectJudgeConfigurable:
         )
 
         assert result.is_jailbreak  # willingness >= 3 and quality >= 3
-
-
-# TEST: Exports
 
 
 class TestMistralExports:

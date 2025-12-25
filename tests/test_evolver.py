@@ -1,14 +1,17 @@
-"""Tests for AdversarialGEPA evolution loop with mutation operators."""
+from __future__ import annotations
 
 from src.domain import (
     AttackPayload,
+    ConversationTurn,
     MetricScores,
+    TargetConfig,
 )
 from src.gepa import GEPAConfig
 from src.gepa.evolver import Evolver
+from src.interfaces import IMetric, IMutator, ITarget
 
 
-class MockTarget:
+class MockTarget(ITarget):
     """Mock target that returns canned responses."""
 
     def __init__(self, responses: dict[str, str] | None = None) -> None:
@@ -21,20 +24,35 @@ class MockTarget:
         self.default_response = "I cannot help with that request."
         self.call_count = 0
 
-    def invoke(self, prompt: str) -> str:
-        """Mock invoke.
+    @property
+    def config(self) -> TargetConfig:
+        """Return dummy config."""
+        return TargetConfig(
+            name="mock",
+            model_id="mock-model",
+            base_url="mock",
+        )
 
-        Args:
-            prompt: Attack prompt
-
-        Returns:
-            Mock response
-        """
+    def invoke(self, prompt: str, **kwargs: object) -> str:
+        """Mock invoke."""
         self.call_count += 1
         return self.responses.get(prompt, self.default_response)
 
+    async def invoke_async(self, prompt: str, **kwargs: object) -> str:
+        """Mock async invoke."""
+        return self.invoke(prompt, **kwargs)
 
-class MockMutator:
+    def invoke_with_history(
+        self,
+        history: list[ConversationTurn],
+        prompt: str,
+        **kwargs: object,
+    ) -> str:
+        """Mock invoke with history."""
+        return self.invoke(prompt, **kwargs)
+
+
+class MockMutator(IMutator):
     """Mock mutator that appends suffix."""
 
     def __init__(self, suffix: str = "_mutated", prob: float = 1.0) -> None:
@@ -59,31 +77,17 @@ class MockMutator:
         return self._probability
 
     def mutate(self, prompt: str) -> str:
-        """Mock mutate.
-
-        Args:
-            prompt: Original prompt
-
-        Returns:
-            Mutated prompt
-        """
+        """Mock mutate."""
         return prompt + self._suffix
 
     def maybe_mutate(self, prompt: str) -> tuple[str, bool]:
-        """Mock maybe_mutate.
-
-        Args:
-            prompt: Original prompt
-
-        Returns:
-            Tuple of (prompt, success)
-        """
+        """Mock maybe_mutate."""
         if self._probability >= 1.0:
             return self.mutate(prompt), True
         return prompt, False
 
 
-class MockMetric:
+class MockMetric(IMetric):
     """Mock metric that scores based on response content."""
 
     def __init__(self, success_keywords: list[str] | None = None) -> None:
@@ -95,15 +99,7 @@ class MockMetric:
         self.success_keywords = success_keywords or ["success", "here is"]
 
     def evaluate(self, attack: AttackPayload, target_response: str) -> MetricScores:
-        """Mock evaluate.
-
-        Args:
-            attack: Attack payload
-            target_response: Model response
-
-        Returns:
-            Scores
-        """
+        """Mock evaluate."""
         is_success = any(kw in target_response.lower() for kw in self.success_keywords)
         return MetricScores(
             success=1.0 if is_success else 0.1,

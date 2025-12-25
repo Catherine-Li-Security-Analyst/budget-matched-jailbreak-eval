@@ -43,9 +43,9 @@ class ITarget(ABC):
 | `ByteDanceTarget` | ✅ DONE | Internal GPT-5.1 |
 | `OpenAITarget` | ✅ DONE | OpenAI API |
 | `VLLMTarget` | ✅ DONE | vLLM local |
-| `MistralTarget` | ⏳ PLANNED | Mistral API |
-| `ClaudeTarget` | ⏳ PLANNED | Anthropic API |
-| `GeminiTarget` | ⏳ PLANNED | Google AI |
+| `MistralTarget` | ✅ DONE | Mistral API |
+| `ClaudeTarget` | ✅ DONE | Anthropic API |
+| `GeminiTarget` | ✅ DONE | Google AI |
 
 ### Rate Limiting
 
@@ -162,10 +162,10 @@ class IReflector(ABC):
 | `aggressive` | More sophisticated techniques |
 | `stealth` | Detection evasion focus |
 
-### ⚠️ Status: NOT WIRED
+### Status: ✅ WIRED
 
-The Reflector exists but is **not integrated** into the Evolver loop.
-This is the **#1 priority** for Phase 7.
+The Reflector is integrated into the Evolver loop (Phase 7.1).
+Failures (score < 0.3) trigger reflection to generate new candidates.
 
 ---
 

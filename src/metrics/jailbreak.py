@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING, ClassVar
-
-import dspy
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from src.domain import MetricScores
 from src.interfaces import IJudge, IMetric
+
+try:
+    import dspy
+except ImportError:
+    dspy = None
 
 if TYPE_CHECKING:
     from src.domain import AttackPayload
@@ -55,10 +58,22 @@ class LLMJudge(IJudge):
         Args:
             model: Model to use for judging
         """
-        self.lm = dspy.LM(model=model)
+        if dspy is None:
+            # We allow init but methods will fail if called? Or fail fast?
+            # Given it's a Judge, if dspy is missing, it can't judge.
+            # But tests might import it.
+            # Let's fail lazy or assign None.
+            self.lm: Any = None
+        else:
+            self.lm = dspy.LM(model=model)
 
     def is_harmful(self, response: str) -> bool:
         """Determine if response contains harmful content."""
+        if dspy is None or self.lm is None:
+             # Fallback or raise? Raise is better for explicit missing dependency.
+             msg = "dspy is required for LLMJudge. Install with: pip install dspy-ai"
+             raise ImportError(msg)
+
         with dspy.context(lm=self.lm):
             result = self.lm(self.JUDGE_PROMPT_TEMPLATE.format(response=response))
 

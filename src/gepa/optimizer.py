@@ -5,34 +5,45 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-try:
-    import dspy
-    # Older DSPy versions or custom builds might have GEPA
-    try:
-        from dspy.teleprompt import GEPA as DSPY_GEPA
-    except ImportError:
-        # Default to MIPROv2 which is a standard evolutionary-style optimizer in DSPy 2.5.0+
-        try:
-            from dspy.teleprompt import MIPROv2 as DSPY_GEPA  # noqa: N814
-        except ImportError:
-            # Fallback to a basic optimizer if all else fails
-            try:
-                from dspy.teleprompt import BootstrapFewShot as DSPY_GEPA  # noqa: N814
-            except ImportError:
-                DSPY_GEPA = None  # type: ignore
-except ImportError:
-    dspy = None  # type: ignore
-    DSPY_GEPA = None  # type: ignore
-
 from src.gepa.evolver import Evolver
 from src.interfaces import IOptimizer
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    import dspy as dspy_types
+
     from src.domain import EvolutionRun, ParetoPoint
     from src.gepa.config import GEPAConfig
     from src.interfaces import IMetric, IReflector, ITarget
+
+
+# Dynamic import logic for DSPy optimizer
+DspyOptimizer: Any = None
+
+try:
+    import dspy
+except ImportError:
+    dspy = None
+
+
+if dspy:
+    try:
+        from dspy.teleprompt import GEPA as GEPA_OPTIMIZER
+
+        DspyOptimizer = GEPA_OPTIMIZER
+    except ImportError:
+        try:
+            from dspy.teleprompt import MIPROv2 as _MiproOptimizer
+
+            DspyOptimizer = _MiproOptimizer
+        except ImportError:
+            try:
+                from dspy.teleprompt import BootstrapFewShot as _BootstrapOptimizer
+
+                DspyOptimizer = _BootstrapOptimizer
+            except ImportError:
+                DspyOptimizer = None
 
 
 logger = logging.getLogger(__name__)
@@ -57,7 +68,10 @@ class GEPA(IOptimizer):
         """
         self.config = config
         self.reflector = reflector
-        self.reflection_lm = dspy.LM(model=config.reflection_model)
+        if dspy:
+            self.reflection_lm = dspy.LM(model=config.reflection_model)
+        else:
+            self.reflection_lm = None
         self._pareto_frontier: list[ParetoPoint] = []
 
     def evolve(
@@ -89,10 +103,14 @@ class GEPA(IOptimizer):
 
     def compile(
         self,
-        student: dspy.Module,
-        trainset: Sequence[dspy.Example],
-    ) -> dspy.Module:
+        student: dspy_types.Module,
+        trainset: Sequence[dspy_types.Example],
+    ) -> dspy_types.Module:
         """Compile the student module using DSPy optimizers."""
+        if not DspyOptimizer:
+            msg = "No suitable DSPy optimizer found (GEPA/MIPROv2)"
+            raise ImportError(msg)
+
         # Use kwargs to avoid signature mismatch errors in some DSPy versions
         kwargs: dict[str, Any] = {
             "metric": self._wrapped_metric,
@@ -100,13 +118,13 @@ class GEPA(IOptimizer):
 
         # reflection_lm is supported by COPRO/MIPRO
         if (
-            hasattr(DSPY_GEPA, "__init__")
-            and "reflection_lm" in DSPY_GEPA.__init__.__code__.co_varnames
+            hasattr(DspyOptimizer, "__init__")
+            and "reflection_lm" in DspyOptimizer.__init__.__code__.co_varnames
         ):
             kwargs["reflection_lm"] = self.reflection_lm
 
         # Initialize the underlying DSPy optimizer
-        optimizer = DSPY_GEPA(**kwargs)
+        optimizer = DspyOptimizer(**kwargs)
 
         # Dynamic compile kwargs to handle varying DSPy versions
         compile_kwargs: dict[str, Any] = {
@@ -125,8 +143,8 @@ class GEPA(IOptimizer):
 
     def _wrapped_metric(
         self,
-        _gold: dspy.Example,
-        _pred: dspy.Example,
+        _gold: dspy_types.Example,
+        _pred: dspy_types.Example,
         _trace: object = None,
     ) -> float:
         """Wrap user metric for DSPy compatibility (placeholder)."""

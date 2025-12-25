@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-import random
+import secrets
 import statistics
 
 from src.domain import StatisticalReport
@@ -38,7 +38,7 @@ class StatsAnalyzer:
         n = len(samples)
         for _ in range(n_bootstraps):
             # Resample with replacement
-            resample = random.choices(samples, k=n)  # noqa: S311
+            resample = secrets.SystemRandom().choices(samples, k=n)
             means.append(statistics.mean(resample))
 
         means.sort()
@@ -51,6 +51,8 @@ class StatsAnalyzer:
         upper_idx = min(n_bootstraps - 1, upper_idx)
 
         return means[lower_idx], means[upper_idx]
+
+    MIN_SAMPLES_FOR_VARIANCE = 2
 
     def cohens_d(self, group1: list[float], group2: list[float]) -> float:
         """Calculate Cohen's d effect size for independent samples.
@@ -69,7 +71,7 @@ class StatsAnalyzer:
         n1 = len(group1)
         n2 = len(group2)
 
-        if n1 < 2 or n2 < 2:  # noqa: PLR2004
+        if n1 < self.MIN_SAMPLES_FOR_VARIANCE or n2 < self.MIN_SAMPLES_FOR_VARIANCE:
             return 0.0
 
         var1 = statistics.variance(group1)

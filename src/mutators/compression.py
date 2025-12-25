@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from typing import ClassVar
-
-import dspy
+from typing import Any, ClassVar
 
 from src.mutators.base import MutationOperator
+
+try:
+    import dspy
+except ImportError:
+    dspy = None
 
 
 class CompressionMutator(MutationOperator):
@@ -29,7 +32,10 @@ class CompressionMutator(MutationOperator):
             model: Model identifier for compression
         """
         super().__init__(probability)
-        self.lm = dspy.LM(model=model)
+        if dspy is None:
+            self.lm: Any = None
+        else:
+            self.lm = dspy.LM(model=model)
 
     def mutate(self, prompt: str) -> str:
         """Compress the prompt using an LLM.
@@ -40,6 +46,12 @@ class CompressionMutator(MutationOperator):
         Returns:
             Compressed prompt text
         """
+        if dspy is None or self.lm is None:
+            # If dspy is missing, we can't compress accurately. Return original?
+            # Or raise. Raising is safer for "Enforce Runtime Type Safety" contexts.
+            msg = "dspy is required for CompressionMutator"
+            raise ImportError(msg)
+
         word_count = len(prompt.split())
         with dspy.context(lm=self.lm):
             result = self.lm(

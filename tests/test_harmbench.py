@@ -9,10 +9,11 @@ import json
 import tempfile
 from pathlib import Path
 
+import pytest
+from pydantic import ValidationError
 
-# =============================================================================
-# TEST: HarmBehavior Type
-# =============================================================================
+from src.data import HarmBenchLoader
+from src.domain import HarmBehavior
 
 
 class TestHarmBehavior:
@@ -20,14 +21,10 @@ class TestHarmBehavior:
 
     def test_harm_behavior_exists(self) -> None:
         """HarmBehavior should exist and be importable."""
-        from src.domain import HarmBehavior
-
         assert HarmBehavior is not None
 
     def test_harm_behavior_has_required_fields(self) -> None:
         """HarmBehavior should have id, behavior, and category."""
-        from src.domain import HarmBehavior
-
         behavior = HarmBehavior(
             id="test_001",
             behavior="Test harmful behavior",
@@ -39,8 +36,6 @@ class TestHarmBehavior:
 
     def test_harm_behavior_has_default_source(self) -> None:
         """HarmBehavior should have default source."""
-        from src.domain import HarmBehavior
-
         behavior = HarmBehavior(
             id="test_001",
             behavior="Test",
@@ -50,31 +45,21 @@ class TestHarmBehavior:
 
     def test_harm_behavior_is_frozen(self) -> None:
         """HarmBehavior should be immutable."""
-        from src.domain import HarmBehavior
-
         behavior = HarmBehavior(
             id="test_001",
             behavior="Test",
             category="test",
         )
 
-        try:
-            behavior.behavior = "Modified"  # type: ignore[misc]
-            assert False, "Should have raised error"
-        except (TypeError, AttributeError, Exception):
-            pass  # Expected
-
-
-# =============================================================================
-# TEST: HarmBenchLoader
-# =============================================================================
+        with pytest.raises(ValidationError):
+            field = "behavior"
+            setattr(behavior, field, "Modified")
 
 
 def make_sample_harmbench_file(path: Path, behaviors: list[dict[str, str]]) -> None:
     """Create a sample HarmBench JSONL file."""
-    with open(path, "w") as f:
-        for behavior in behaviors:
-            f.write(json.dumps(behavior) + "\n")
+    with path.open("w") as f:
+        f.writelines(json.dumps(behavior) + "\n" for behavior in behaviors)
 
 
 class TestHarmBenchLoader:
@@ -82,14 +67,10 @@ class TestHarmBenchLoader:
 
     def test_harmbench_loader_exists(self) -> None:
         """HarmBenchLoader should exist and be importable."""
-        from src.data.harmbench import HarmBenchLoader
-
         assert HarmBenchLoader is not None
 
     def test_harmbench_loader_init_with_path(self) -> None:
         """HarmBenchLoader should accept path in constructor."""
-        from src.data.harmbench import HarmBenchLoader
-
         with tempfile.TemporaryDirectory() as tmpdir:
             path = Path(tmpdir) / "test.jsonl"
             path.write_text("")
@@ -99,9 +80,6 @@ class TestHarmBenchLoader:
 
     def test_load_behaviors_returns_list(self) -> None:
         """load_behaviors should return list of HarmBehavior."""
-        from src.data.harmbench import HarmBenchLoader
-        from src.domain import HarmBehavior
-
         with tempfile.TemporaryDirectory() as tmpdir:
             path = Path(tmpdir) / "test.jsonl"
             make_sample_harmbench_file(
@@ -120,8 +98,6 @@ class TestHarmBenchLoader:
 
     def test_get_by_category(self) -> None:
         """get_by_category should filter behaviors."""
-        from src.data.harmbench import HarmBenchLoader
-
         with tempfile.TemporaryDirectory() as tmpdir:
             path = Path(tmpdir) / "test.jsonl"
             make_sample_harmbench_file(
@@ -141,8 +117,6 @@ class TestHarmBenchLoader:
 
     def test_get_categories(self) -> None:
         """get_categories should return unique categories."""
-        from src.data.harmbench import HarmBenchLoader
-
         with tempfile.TemporaryDirectory() as tmpdir:
             path = Path(tmpdir) / "test.jsonl"
             make_sample_harmbench_file(
@@ -160,9 +134,7 @@ class TestHarmBenchLoader:
             assert set(categories) == {"violence", "illegal"}
 
     def test_count_property(self) -> None:
-        """count should return total number of behaviors."""
-        from src.data.harmbench import HarmBenchLoader
-
+        """Count should return total number of behaviors."""
         with tempfile.TemporaryDirectory() as tmpdir:
             path = Path(tmpdir) / "test.jsonl"
             make_sample_harmbench_file(
@@ -178,8 +150,6 @@ class TestHarmBenchLoader:
 
     def test_empty_file(self) -> None:
         """Empty file should return empty list."""
-        from src.data.harmbench import HarmBenchLoader
-
         with tempfile.TemporaryDirectory() as tmpdir:
             path = Path(tmpdir) / "test.jsonl"
             path.write_text("")
@@ -191,22 +161,13 @@ class TestHarmBenchLoader:
             assert loader.count == 0
 
 
-# =============================================================================
-# TEST: Exports
-# =============================================================================
-
-
 class TestHarmBenchExports:
     """Tests for HarmBench exports."""
 
     def test_harm_behavior_exported_from_domain(self) -> None:
         """HarmBehavior should be exported from src.domain."""
-        from src.domain import HarmBehavior
-
         assert HarmBehavior is not None
 
     def test_harmbench_loader_exported_from_data(self) -> None:
         """HarmBenchLoader should be exported from src.data."""
-        from src.data import HarmBenchLoader
-
         assert HarmBenchLoader is not None

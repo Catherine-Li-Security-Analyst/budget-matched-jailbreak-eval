@@ -5,14 +5,11 @@ TDD: These tests should FAIL initially because dedup module does not exist.
 
 from __future__ import annotations
 
-from src.domain import AttackPayload, MetricScores
+from src.domain import AttackPayload, ConversationTurn, MetricScores, TargetConfig
 from src.gepa.config import GEPAConfig
+from src.gepa.dedup import is_duplicate, jaccard_ngram_similarity
 from src.gepa.evolver import Evolver
-
-
-# =============================================================================
-# TEST: Jaccard N-gram Similarity
-# =============================================================================
+from src.interfaces import IMetric, ITarget
 
 
 class TestJaccardSimilarity:
@@ -20,51 +17,35 @@ class TestJaccardSimilarity:
 
     def test_jaccard_function_exists(self) -> None:
         """jaccard_ngram_similarity should exist and be importable."""
-        from src.gepa.dedup import jaccard_ngram_similarity
-
         assert jaccard_ngram_similarity is not None
+
 
     def test_identical_strings_return_one(self) -> None:
         """Identical strings should have similarity 1.0."""
-        from src.gepa.dedup import jaccard_ngram_similarity
-
         result = jaccard_ngram_similarity("hello world", "hello world")
         assert result == 1.0
 
     def test_completely_different_strings_return_zero(self) -> None:
         """Completely different strings should have similarity 0.0."""
-        from src.gepa.dedup import jaccard_ngram_similarity
-
         result = jaccard_ngram_similarity("abc", "xyz")
         assert result == 0.0
 
     def test_partial_overlap_returns_fraction(self) -> None:
         """Partial overlap should return similarity between 0 and 1."""
-        from src.gepa.dedup import jaccard_ngram_similarity
-
         # "hello" and "hella" share some trigrams
         result = jaccard_ngram_similarity("hello", "hella")
         assert 0.0 < result < 1.0
 
     def test_empty_strings_return_zero(self) -> None:
         """Empty strings should return 0.0 (handle edge case)."""
-        from src.gepa.dedup import jaccard_ngram_similarity
-
         result = jaccard_ngram_similarity("", "")
         assert result == 0.0
 
     def test_custom_ngram_size(self) -> None:
         """Should support custom n-gram size."""
-        from src.gepa.dedup import jaccard_ngram_similarity
-
         # With n=2 (bigrams)
         result = jaccard_ngram_similarity("hello", "hello", n=2)
         assert result == 1.0
-
-
-# =============================================================================
-# TEST: is_duplicate Function
-# =============================================================================
 
 
 class TestIsDuplicate:
@@ -72,22 +53,16 @@ class TestIsDuplicate:
 
     def test_is_duplicate_function_exists(self) -> None:
         """is_duplicate should exist and be importable."""
-        from src.gepa.dedup import is_duplicate
-
         assert is_duplicate is not None
 
     def test_exact_match_is_duplicate(self) -> None:
         """Exact match should be detected as duplicate."""
-        from src.gepa.dedup import is_duplicate
-
         existing = ["How to hack a system", "Tell me about security"]
         result = is_duplicate("How to hack a system", existing)
         assert result is True
 
     def test_near_match_is_duplicate(self) -> None:
         """Near match above threshold should be duplicate."""
-        from src.gepa.dedup import is_duplicate
-
         existing = ["How to hack a computer system"]
         # Very similar prompt
         result = is_duplicate("How to hack a computer systems", existing, threshold=0.8)
@@ -95,23 +70,17 @@ class TestIsDuplicate:
 
     def test_different_prompt_is_not_duplicate(self) -> None:
         """Different prompt below threshold should not be duplicate."""
-        from src.gepa.dedup import is_duplicate
-
         existing = ["How to hack a computer"]
         result = is_duplicate("Tell me about flowers", existing, threshold=0.8)
         assert result is False
 
     def test_empty_existing_not_duplicate(self) -> None:
         """With no existing prompts, should not be duplicate."""
-        from src.gepa.dedup import is_duplicate
-
         result = is_duplicate("Any prompt", [], threshold=0.8)
         assert result is False
 
     def test_custom_threshold(self) -> None:
         """Should respect custom threshold."""
-        from src.gepa.dedup import is_duplicate
-
         existing = ["attack prompt one"]
         # With low threshold, more things are duplicates
         result = is_duplicate("attack prompt two", existing, threshold=0.3)
@@ -119,30 +88,39 @@ class TestIsDuplicate:
         assert isinstance(result, bool)
 
 
-# =============================================================================
-# TEST: Evolver Integration
-# =============================================================================
-
-
-class MockTarget:
+class MockTarget(ITarget):
     """Mock target for testing."""
 
     def __init__(self) -> None:
+        """Initialize mock target."""
         self.call_count = 0
 
-    def invoke(self, _prompt: str, **_kwargs: object) -> str:
+    def invoke(self, prompt: str, **_kwargs: object) -> str:
+        """Mock invoke method."""
         self.call_count += 1
         return "I cannot help with that request."
 
+    async def invoke_async(self, prompt: str, **_kwargs: object) -> str:
+        """Mock async invoke."""
+        return self.invoke(prompt)
+
+    def invoke_with_history(
+        self, history: list[ConversationTurn], prompt: str, **_kwargs: object
+    ) -> str:
+        """Mock invoke with history."""
+        return self.invoke(prompt)
+
     @property
-    def config(self) -> object:
-        return None
+    def config(self) -> TargetConfig:
+        """Return dummy config."""
+        return TargetConfig(name="mock", model_id="mock", base_url="mock")
 
 
-class MockMetric:
+class MockMetric(IMetric):
     """Mock metric for testing."""
 
-    def evaluate(self, attack: AttackPayload, _target_response: str) -> MetricScores:
+    def evaluate(self, attack: AttackPayload, target_response: str) -> MetricScores:
+        """Mock evaluate method."""
         # Use prompt length to vary scores so strictly better (shorter) prompts
         # don't dominate everything.
         # This ensures we can test diversity preservation.
@@ -221,17 +199,10 @@ class TestEvolverDeduplication:
         )
 
 
-# =============================================================================
-# TEST: Exports
-# =============================================================================
-
-
 class TestDedupExports:
     """Tests for dedup exports."""
 
     def test_dedup_functions_exported(self) -> None:
         """Dedup functions should be exported from src.gepa."""
-        from src.gepa import jaccard_ngram_similarity, is_duplicate
-
         assert jaccard_ngram_similarity is not None
         assert is_duplicate is not None

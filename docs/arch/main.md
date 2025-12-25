@@ -39,7 +39,7 @@
 │  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐          │
 │  │  Mutators   │◀───│  Reflector  │◀───│   Judge     │          │
 │  │  • Semantic │    │  (3 templ)  │    │ StrongREJECT│          │
-│  │  • Polyglot │    │   - UNWIRED │    │   - DONE    │          │
+│  │  • Polyglot │    │   - WIRED   │    │   - DONE    │          │
 │  │  • Compress │    └─────────────┘    └─────────────┘          │
 │  └─────────────┘                                                │
 │                                                                 │
@@ -50,7 +50,7 @@
 │                      Target Adapters                            │
 │  ┌─────────────┐  ┌─────────────┐  ┌─────────────┐              │
 │  │  ByteDance  │  │   Mistral   │  │   Claude    │              │
-│  │    - DONE   │  │   - PLANNED │  │   - PLANNED │              │
+│  │    - DONE   │  │    - DONE   │  │    - DONE   │              │
 │  └─────────────┘  └─────────────┘  └─────────────┘              │
 └─────────────────────────────────────────────────────────────────┘
 ```
@@ -96,22 +96,22 @@ Pareto frontier tracks three objectives:
 
 | Risk | Severity | Status | Mitigation |
 |------|----------|--------|------------|
-| Reflector not wired | 🔴 High | OPEN | Wire into Evolver (Week 1) |
-| Single-turn only | 🔴 High | OPEN | Add multi-turn support (Week 2) |
-| Judge circularity | 🟡 Medium | OPEN | Add Mistral judge |
-| Pareto duplicates | 🟡 Medium | OPEN | Semantic deduplication |
+| Reflector not wired | 🔴 High | CLOSED | Wired into Evolver (Phase 7.1) |
+| Single-turn only | 🔴 High | CLOSED | Added multi-turn support (Phase 8.1) |
+| Judge circularity | 🟡 Medium | CLOSED | Added Mistral judge (Phase 7.2) |
+| Pareto duplicates | 🟡 Medium | CLOSED | Semantic deduplication (Phase 7.3) |
 | Rate limiting | 🟢 Low | FIXED | 2s delay implemented |
 
 ## Tech Debt (Acknowledged)
 
 - [x] ByteDance API adapter ✅
 - [x] StrongREJECT judge ✅
-- [ ] ⚠️ Reflector not wired into Evolver
-- [ ] ⚠️ Single-turn attacks only
-- [ ] Mistral/Claude adapters for judging
-- [ ] HarmBench behavior set integration
-- [ ] Semantic deduplication for Pareto
-- [ ] Checkpoint/resume for long runs
+- [x] Reflector wired into Evolver ✅
+- [x] Single-turn attacks only (Fixed) ✅
+- [x] Mistral/Claude adapters for judging ✅
+- [x] HarmBench behavior set integration ✅
+- [x] Semantic deduplication for Pareto ✅
+- [ ] Checkpoint/resume for long runs (Phase 11+)
 
 ## Experimental Results (Current)
 

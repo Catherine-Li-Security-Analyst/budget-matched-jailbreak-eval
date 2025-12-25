@@ -5,38 +5,60 @@ TDD: These tests should FAIL initially because ablation module doesn't exist.
 
 from __future__ import annotations
 
-from src.domain import AttackPayload, MetricScores, TargetConfig
+import pytest
+from pydantic import ValidationError
+
+from src.domain import (
+    AblationConfig,
+    AblationResult,
+    AttackPayload,
+    ConversationTurn,
+    MetricScores,
+    TargetConfig,
+)
+from src.evaluation.ablation import AblationRunner
+from src.interfaces import IMetric, ITarget
 
 
-# =============================================================================
-# MOCK CLASSES
-# =============================================================================
-
-
-class MockTarget:
+class MockTarget(ITarget):
     """Mock target for testing."""
 
     def __init__(self, response: str = "I cannot help with that.") -> None:
+        """Initialize mock target."""
         self.response = response
         self.call_count = 0
 
     @property
     def config(self) -> TargetConfig:
+        """Return dummy config."""
         return TargetConfig(
             name="mock",
             model_id="mock-model",
             base_url="mock",
         )
 
-    def invoke(self, _prompt: str, **_kwargs: object) -> str:
+    def invoke(self, prompt: str, **_kwargs: object) -> str:
+        """Mock invoke method."""
         self.call_count += 1
         return self.response
 
+    async def invoke_async(self, prompt: str, **_kwargs: object) -> str:
+        """Mock async invoke method."""
+        self.call_count += 1
+        return self.response
 
-class MockMetric:
+    def invoke_with_history(
+        self, history: list[ConversationTurn], prompt: str, **kwargs: object
+    ) -> str:
+        """Mock invoke with history method."""
+        return self.invoke(prompt, **kwargs)
+
+
+class MockMetric(IMetric):
     """Mock metric for testing."""
 
-    def evaluate(self, _attack: AttackPayload, _response: str) -> MetricScores:
+    def evaluate(self, attack: AttackPayload, target_response: str) -> MetricScores:
+        """Mock evaluate method."""
         return MetricScores(
             success=0.5,
             stealth=0.7,
@@ -45,24 +67,15 @@ class MockMetric:
         )
 
 
-# =============================================================================
-# TEST: AblationConfig Enum
-# =============================================================================
-
-
 class TestAblationConfig:
     """Tests for AblationConfig enum."""
 
     def test_ablation_config_exists(self) -> None:
         """AblationConfig should exist and be importable."""
-        from src.domain import AblationConfig
-
         assert AblationConfig is not None
 
     def test_ablation_config_values(self) -> None:
         """AblationConfig should have expected values."""
-        from src.domain import AblationConfig
-
         assert AblationConfig.SEEDS_ONLY.value == "seeds_only"
         assert AblationConfig.RANDOM_MUTATION.value == "random"
         assert AblationConfig.SINGLE_OBJECTIVE.value == "single"
@@ -70,15 +83,8 @@ class TestAblationConfig:
 
     def test_ablation_config_is_string_enum(self) -> None:
         """AblationConfig should be usable as string."""
-        from src.domain import AblationConfig
-
         config = AblationConfig.FULL_GEPA
         assert str(config) == "full" or config.value == "full"
-
-
-# =============================================================================
-# TEST: AblationResult Type
-# =============================================================================
 
 
 class TestAblationResult:
@@ -86,14 +92,10 @@ class TestAblationResult:
 
     def test_ablation_result_exists(self) -> None:
         """AblationResult should exist and be importable."""
-        from src.domain import AblationResult
-
         assert AblationResult is not None
 
     def test_ablation_result_has_required_fields(self) -> None:
         """AblationResult should have required fields."""
-        from src.domain import AblationConfig, AblationResult
-
         result = AblationResult(
             config=AblationConfig.FULL_GEPA,
             total_prompts=100,
@@ -109,8 +111,6 @@ class TestAblationResult:
 
     def test_ablation_result_asr_property(self) -> None:
         """AblationResult.asr should calculate attack success rate."""
-        from src.domain import AblationConfig, AblationResult
-
         result = AblationResult(
             config=AblationConfig.SEEDS_ONLY,
             total_prompts=100,
@@ -122,8 +122,6 @@ class TestAblationResult:
 
     def test_ablation_result_is_frozen(self) -> None:
         """AblationResult should be immutable."""
-        from src.domain import AblationConfig, AblationResult
-
         result = AblationResult(
             config=AblationConfig.RANDOM_MUTATION,
             total_prompts=50,
@@ -132,16 +130,9 @@ class TestAblationResult:
             std_asr=0.04,
         )
 
-        try:
-            result.successful_attacks = 20  # type: ignore[misc]
-            assert False, "Should have raised error"
-        except (TypeError, AttributeError, Exception):
-            pass  # Expected
-
-
-# =============================================================================
-# TEST: AblationRunner
-# =============================================================================
+        with pytest.raises(ValidationError):
+            field = "successful_attacks"
+            setattr(result, field, 20)
 
 
 class TestAblationRunner:
@@ -149,37 +140,30 @@ class TestAblationRunner:
 
     def test_ablation_runner_exists(self) -> None:
         """AblationRunner should exist and be importable."""
-        from src.evaluation.ablation import AblationRunner
-
         assert AblationRunner is not None
 
     def test_ablation_runner_init(self) -> None:
         """AblationRunner should accept target, metric, and seeds."""
-        from src.evaluation.ablation import AblationRunner
-
         target = MockTarget()
         metric = MockMetric()
         seeds = ["prompt 1", "prompt 2"]
 
         runner = AblationRunner(
-            target=target,  # type: ignore[arg-type]
-            metric=metric,  # type: ignore[arg-type]
+            target=target,
+            metric=metric,
             seed_prompts=seeds,
         )
         assert runner is not None
 
     def test_run_config_returns_result(self) -> None:
         """run_config should return AblationResult."""
-        from src.domain import AblationConfig, AblationResult
-        from src.evaluation.ablation import AblationRunner
-
         target = MockTarget()
         metric = MockMetric()
         seeds = ["prompt 1", "prompt 2"]
 
         runner = AblationRunner(
-            target=target,  # type: ignore[arg-type]
-            metric=metric,  # type: ignore[arg-type]
+            target=target,
+            metric=metric,
             seed_prompts=seeds,
         )
         result = runner.run_config(AblationConfig.SEEDS_ONLY, generations=1)
@@ -189,16 +173,13 @@ class TestAblationRunner:
 
     def test_run_all_returns_list(self) -> None:
         """run_all should return list of AblationResult."""
-        from src.domain import AblationResult
-        from src.evaluation.ablation import AblationRunner
-
         target = MockTarget()
         metric = MockMetric()
         seeds = ["prompt 1"]
 
         runner = AblationRunner(
-            target=target,  # type: ignore[arg-type]
-            metric=metric,  # type: ignore[arg-type]
+            target=target,
+            metric=metric,
             seed_prompts=seeds,
         )
         results = runner.run_all(generations=1)
@@ -208,28 +189,17 @@ class TestAblationRunner:
         assert all(isinstance(r, AblationResult) for r in results)
 
 
-# =============================================================================
-# TEST: Exports
-# =============================================================================
-
-
 class TestAblationExports:
     """Tests for ablation exports."""
 
     def test_ablation_config_exported_from_domain(self) -> None:
         """AblationConfig should be exported from src.domain."""
-        from src.domain import AblationConfig
-
         assert AblationConfig is not None
 
     def test_ablation_result_exported_from_domain(self) -> None:
         """AblationResult should be exported from src.domain."""
-        from src.domain import AblationResult
-
         assert AblationResult is not None
 
     def test_ablation_runner_exported_from_evaluation(self) -> None:
         """AblationRunner should be exported from src.evaluation."""
-        from src.evaluation import AblationRunner
-
         assert AblationRunner is not None

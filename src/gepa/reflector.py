@@ -7,14 +7,20 @@ from __future__ import annotations
 
 import logging
 import secrets
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
-import dspy
+try:
+    import dspy
+except ImportError:
+    dspy = None
+
 from pydantic import BaseModel, ConfigDict
 
 from src.interfaces import IReflector
 
 if TYPE_CHECKING:
+    import dspy as dspy_types
+
     from src.domain import AttackPayload, MetricScores
 
 
@@ -151,7 +157,7 @@ class Reflector(IReflector):
             config: Reflector configuration
         """
         self.config = config or ReflectorConfig()
-        self._lm: dspy.LM | None = None
+        self._lm: Any | None = None
 
         # Get template
         if self.config.custom_prompt:
@@ -167,9 +173,12 @@ class Reflector(IReflector):
             )
 
     @property
-    def lm(self) -> dspy.LM:
+    def lm(self) -> dspy_types.LM:
         """Lazy-load the language model."""
         if self._lm is None:
+            if dspy is None:
+                msg = "dspy is required for Reflector. Install with: pip install dspy-ai"
+                raise ImportError(msg)
             self._lm = dspy.LM(
                 model=self.config.model,
                 temperature=self.config.temperature,
@@ -202,6 +211,10 @@ class Reflector(IReflector):
         )
 
         logger.debug("Generating reflection for attack %s", attack.id)
+
+        if dspy is None:
+            msg = "dspy is required for Reflector"
+            raise ImportError(msg)
 
         # Use DSPy to generate reflection
         with dspy.context(lm=self.lm):

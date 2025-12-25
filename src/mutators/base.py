@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import secrets
-from abc import ABC, abstractmethod
+from abc import abstractmethod
+
+from src.interfaces import IMutator
 
 
-class MutationOperator(ABC):
+class MutationOperator(IMutator):
     """Base class for prompt mutation operators.
 
     Implementations should override the mutate method.

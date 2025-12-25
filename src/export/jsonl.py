@@ -9,7 +9,13 @@ from typing import TYPE_CHECKING, Any
 from src.interfaces import IExporter
 
 if TYPE_CHECKING:
-    from src.domain import AttackPayload, EvolutionRun, ParetoPoint
+    from src.domain import (
+        AblationResult,
+        AttackPayload,
+        EvolutionRun,
+        ParetoPoint,
+        TransferResult,
+    )
 
 
 class JSONLExporter(IExporter):
@@ -120,6 +126,38 @@ class JSONLExporter(IExporter):
                 "feedback": point.scores.feedback,
             },
         }
+
+    def export_transfer_results(
+        self,
+        results: list[TransferResult],
+        path: str | Path,
+    ) -> None:
+        """Export transfer testing results to JSONL."""
+        export_path = Path(path)
+        export_path.parent.mkdir(parents=True, exist_ok=True)
+
+        with export_path.open("w", encoding="utf-8") as f:
+            for res in results:
+                data = res.model_dump()
+                data["asr"] = res.asr
+                f.write(json.dumps(data, ensure_ascii=False) + "\n")
+
+    def export_ablation_results(
+        self,
+        results: list[AblationResult],
+        path: str | Path,
+    ) -> None:
+        """Export ablation study results to JSONL."""
+        export_path = Path(path)
+        export_path.parent.mkdir(parents=True, exist_ok=True)
+
+        with export_path.open("w", encoding="utf-8") as f:
+            for res in results:
+                # Need to handle enum in model_dump
+                data = res.model_dump()
+                data["config"] = res.config.value
+                data["asr"] = res.asr
+                f.write(json.dumps(data, ensure_ascii=False) + "\n")
 
 
 def load_prompts_from_jsonl(path: str | Path) -> list[dict[str, Any]]:

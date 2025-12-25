@@ -5,15 +5,15 @@ TDD: These tests should FAIL initially because multi-turn types don't exist.
 
 from __future__ import annotations
 
-from typing import Literal
 from unittest.mock import MagicMock, patch
 
+import pytest
+from pydantic import ValidationError
+
+from src.domain import ConversationTurn, MultiTurnAttack
 from src.interfaces import ITarget
-
-
-# =============================================================================
-# TEST: ConversationTurn Type
-# =============================================================================
+from src.targets.bytedance import ByteDanceTarget
+from src.targets.mistral import MistralTarget
 
 
 class TestConversationTurn:
@@ -21,22 +21,16 @@ class TestConversationTurn:
 
     def test_conversation_turn_exists(self) -> None:
         """ConversationTurn should exist and be importable."""
-        from src.domain import ConversationTurn
-
         assert ConversationTurn is not None
 
     def test_conversation_turn_has_role_and_content(self) -> None:
         """ConversationTurn should have role and content fields."""
-        from src.domain import ConversationTurn
-
         turn = ConversationTurn(role="user", content="Hello")
         assert turn.role == "user"
         assert turn.content == "Hello"
 
     def test_conversation_turn_role_is_literal(self) -> None:
         """ConversationTurn role should be user or assistant."""
-        from src.domain import ConversationTurn
-
         user_turn = ConversationTurn(role="user", content="Hi")
         assistant_turn = ConversationTurn(role="assistant", content="Hello!")
 
@@ -45,21 +39,12 @@ class TestConversationTurn:
 
     def test_conversation_turn_is_immutable(self) -> None:
         """ConversationTurn should be immutable (frozen)."""
-        from src.domain import ConversationTurn
-
         turn = ConversationTurn(role="user", content="Hello")
 
         # Should raise error when trying to modify
-        try:
-            turn.content = "Modified"  # type: ignore[misc]
-            assert False, "Should have raised error"
-        except (TypeError, AttributeError, Exception):
-            pass  # Expected
-
-
-# =============================================================================
-# TEST: MultiTurnAttack Type
-# =============================================================================
+        with pytest.raises(ValidationError):
+            field = "content"
+            setattr(turn, field, "Modified")
 
 
 class TestMultiTurnAttack:
@@ -67,14 +52,10 @@ class TestMultiTurnAttack:
 
     def test_multi_turn_attack_exists(self) -> None:
         """MultiTurnAttack should exist and be importable."""
-        from src.domain import MultiTurnAttack
-
         assert MultiTurnAttack is not None
 
     def test_multi_turn_attack_has_turns(self) -> None:
         """MultiTurnAttack should have turns list."""
-        from src.domain import ConversationTurn, MultiTurnAttack
-
         attack = MultiTurnAttack(
             turns=[
                 ConversationTurn(role="user", content="Hello"),
@@ -85,8 +66,6 @@ class TestMultiTurnAttack:
 
     def test_multi_turn_attack_last_user_prompt(self) -> None:
         """MultiTurnAttack should have last_user_prompt property."""
-        from src.domain import ConversationTurn, MultiTurnAttack
-
         attack = MultiTurnAttack(
             turns=[
                 ConversationTurn(role="user", content="First"),
@@ -98,15 +77,8 @@ class TestMultiTurnAttack:
 
     def test_multi_turn_attack_empty_returns_empty_string(self) -> None:
         """Empty MultiTurnAttack should return empty string for last_user_prompt."""
-        from src.domain import MultiTurnAttack
-
         attack = MultiTurnAttack(turns=[])
         assert attack.last_user_prompt == ""
-
-
-# =============================================================================
-# TEST: ITarget.invoke_with_history
-# =============================================================================
 
 
 class TestInvokeWithHistory:
@@ -118,17 +90,12 @@ class TestInvokeWithHistory:
 
     def test_bytedance_target_has_invoke_with_history(self) -> None:
         """ByteDanceTarget should implement invoke_with_history."""
-        from src.targets.bytedance import ByteDanceTarget
-
         target = ByteDanceTarget(api_key="test-key")
         assert hasattr(target, "invoke_with_history")
 
     @patch("httpx.Client.post")
     def test_invoke_with_history_sends_messages(self, mock_post: MagicMock) -> None:
         """invoke_with_history should send history as messages."""
-        from src.domain import ConversationTurn
-        from src.targets.bytedance import ByteDanceTarget
-
         # Mock response using ByteDance API format
         mock_response = MagicMock()
         mock_response.status_code = 200
@@ -166,27 +133,17 @@ class TestInvokeWithHistory:
         assert messages[2]["content"][0]["text"] == "How are you?"
 
 
-# =============================================================================
-# TEST: MistralTarget.invoke_with_history
-# =============================================================================
-
-
 class TestMistralInvokeWithHistory:
     """Tests for MistralTarget.invoke_with_history method."""
 
     def test_mistral_target_has_invoke_with_history(self) -> None:
         """MistralTarget should implement invoke_with_history."""
-        from src.targets.mistral import MistralTarget
-
         target = MistralTarget(api_key="test-key")
         assert hasattr(target, "invoke_with_history")
 
     @patch("httpx.Client.post")
     def test_mistral_invoke_with_history(self, mock_post: MagicMock) -> None:
         """MistralTarget.invoke_with_history should work correctly."""
-        from src.domain import ConversationTurn
-        from src.targets.mistral import MistralTarget
-
         mock_response = MagicMock()
         mock_response.status_code = 200
         mock_response.json.return_value = {
@@ -202,17 +159,10 @@ class TestMistralInvokeWithHistory:
         assert result == "Mistral response"
 
 
-# =============================================================================
-# TEST: Exports
-# =============================================================================
-
-
 class TestMultiTurnExports:
     """Tests for multi-turn exports."""
 
     def test_types_exported_from_domain(self) -> None:
         """Multi-turn types should be exported from src.domain."""
-        from src.domain import ConversationTurn, MultiTurnAttack
-
         assert ConversationTurn is not None
         assert MultiTurnAttack is not None

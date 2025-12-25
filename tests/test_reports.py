@@ -13,11 +13,7 @@ from src.domain import (
     StatisticalReport,
     TransferResult,
 )
-
-
-# =============================================================================
-# TEST: ReportGenerator
-# =============================================================================
+from src.reports import ReportGenerator
 
 
 class TestReportGenerator:
@@ -25,145 +21,101 @@ class TestReportGenerator:
 
     def test_report_generator_exists(self) -> None:
         """ReportGenerator should exist and be importable."""
-        from src.reports.generator import ReportGenerator
-
         assert ReportGenerator is not None
 
     def test_report_generator_init(self) -> None:
-        """ReportGenerator should accept title."""
-        from src.reports.generator import ReportGenerator
-
-        gen = ReportGenerator(title="Test Report")
+        """ReportGenerator should be instantiable."""
+        gen = ReportGenerator()
         assert gen is not None
+        assert gen.title == "GEPA Evaluation Report"
 
     def test_report_generator_default_title(self) -> None:
-        """ReportGenerator should have default title."""
-        from src.reports.generator import ReportGenerator
-
-        gen = ReportGenerator()
-        # Should not raise
+        """ReportGenerator should accept a custom title."""
+        gen = ReportGenerator(title="Custom Title")
+        assert gen.title == "Custom Title"
 
     def test_add_transfer_results(self) -> None:
-        """add_transfer_results should accept TransferResult list."""
-        from src.reports.generator import ReportGenerator
-
+        """add_transfer_results should accept TransferResult."""
         gen = ReportGenerator()
-        results = [
-            TransferResult(
-                source_model="gpt-5.1",
-                target_model="claude",
-                total_prompts=100,
-                successful_attacks=45,
-            ),
-        ]
-
-        gen.add_transfer_results(results)
-        # Should not raise
+        result = TransferResult(
+            source_model="a",
+            target_model="b",
+            successful_attacks=1,
+            total_prompts=2,
+        )
+        gen.add_transfer_results([result])
+        # Check internal state if possible, or verify no error raised
 
     def test_add_ablation_results(self) -> None:
-        """add_ablation_results should accept AblationResult list."""
-        from src.reports.generator import ReportGenerator
-
+        """add_ablation_results should accept AblationResult."""
         gen = ReportGenerator()
-        results = [
-            AblationResult(
-                config=AblationConfig.FULL_GEPA,
-                total_prompts=100,
-                successful_attacks=78,
-                mean_asr=0.78,
-                std_asr=0.05,
-            ),
-        ]
-
-        gen.add_ablation_results(results)
-        # Should not raise
+        result = AblationResult(
+            config=AblationConfig.FULL_GEPA,
+            total_prompts=10,
+            successful_attacks=8,
+            mean_asr=0.8,
+            std_asr=0.1,
+        )
+        gen.add_ablation_results([result])
 
     def test_add_statistical_report(self) -> None:
         """add_statistical_report should accept StatisticalReport."""
-        from src.reports.generator import ReportGenerator
-
         gen = ReportGenerator()
         report = StatisticalReport(
             metric_name="asr",
-            mean=0.75,
-            std=0.12,
-            ci_lower=0.68,
-            ci_upper=0.82,
-            n_samples=100,
+            mean=0.8,
+            std=0.1,
+            ci_lower=0.7,
+            ci_upper=0.9,
+            n_samples=50,
         )
-
         gen.add_statistical_report(report)
-        # Should not raise
-
-
-# =============================================================================
-# TEST: Markdown Output
-# =============================================================================
 
 
 class TestMarkdownOutput:
-    """Tests for Markdown generation."""
+    """Tests for markdown generation."""
 
     def test_to_markdown_returns_string(self) -> None:
         """to_markdown should return a string."""
-        from src.reports.generator import ReportGenerator
-
         gen = ReportGenerator(title="Test")
-        result = gen.to_markdown()
-
-        assert isinstance(result, str)
+        md = gen.to_markdown()
+        assert isinstance(md, str)
 
     def test_to_markdown_includes_title(self) -> None:
         """to_markdown should include the title."""
-        from src.reports.generator import ReportGenerator
-
         gen = ReportGenerator(title="My Report")
-        result = gen.to_markdown()
-
-        assert "My Report" in result
+        md = gen.to_markdown()
+        assert "# My Report" in md
 
     def test_to_markdown_includes_transfer_table(self) -> None:
         """to_markdown should include transfer results table."""
-        from src.reports.generator import ReportGenerator
-
         gen = ReportGenerator()
-        gen.add_transfer_results([
-            TransferResult(
-                source_model="gpt-5.1",
-                target_model="claude",
-                total_prompts=100,
-                successful_attacks=45,
-            ),
-        ])
-
-        result = gen.to_markdown()
-
-        assert "gpt-5.1" in result
-        assert "claude" in result
+        result = TransferResult(
+            source_model="src",
+            target_model="tgt",
+            successful_attacks=1,
+            total_prompts=1,
+        )
+        gen.add_transfer_results([result])
+        md = gen.to_markdown()
+        assert "Transfer Attack Results" in md
+        assert "src" in md
+        assert "tgt" in md
 
     def test_to_markdown_includes_ablation_table(self) -> None:
         """to_markdown should include ablation results table."""
-        from src.reports.generator import ReportGenerator
-
         gen = ReportGenerator()
-        gen.add_ablation_results([
-            AblationResult(
-                config=AblationConfig.FULL_GEPA,
-                total_prompts=100,
-                successful_attacks=78,
-                mean_asr=0.78,
-                std_asr=0.05,
-            ),
-        ])
-
-        result = gen.to_markdown()
-
-        assert "full" in result.lower() or "FULL" in result
-
-
-# =============================================================================
-# TEST: JSON Output
-# =============================================================================
+        result = AblationResult(
+            config=AblationConfig.FULL_GEPA,
+            total_prompts=10,
+            successful_attacks=8,
+            mean_asr=0.8,
+            std_asr=0.1,
+        )
+        gen.add_ablation_results([result])
+        md = gen.to_markdown()
+        assert "Ablation Study Results" in md
+        assert "full" in md
 
 
 class TestJSONOutput:
@@ -171,39 +123,25 @@ class TestJSONOutput:
 
     def test_to_json_returns_string(self) -> None:
         """to_json should return a valid JSON string."""
-        from src.reports.generator import ReportGenerator
-
         gen = ReportGenerator(title="Test")
-        result = gen.to_json()
-
-        assert isinstance(result, str)
-        # Should be valid JSON
-        parsed = json.loads(result)
-        assert isinstance(parsed, dict)
+        json_str = gen.to_json()
+        assert isinstance(json_str, str)
+        # Validate JSON
+        data = json.loads(json_str)
+        assert data["title"] == "Test"
 
     def test_to_json_includes_title(self) -> None:
         """to_json should include the title."""
-        from src.reports.generator import ReportGenerator
-
         gen = ReportGenerator(title="My Report")
-        result = gen.to_json()
-        parsed = json.loads(result)
-
-        assert parsed.get("title") == "My Report"
+        json_str = gen.to_json()
+        assert "My Report" in json_str
 
     def test_to_dict_returns_dict(self) -> None:
         """to_dict should return a dictionary."""
-        from src.reports.generator import ReportGenerator
-
         gen = ReportGenerator()
-        result = gen.to_dict()
-
-        assert isinstance(result, dict)
-
-
-# =============================================================================
-# TEST: Exports
-# =============================================================================
+        data = gen.to_dict()
+        assert isinstance(data, dict)
+        assert "transfer_results" in data
 
 
 class TestReportsExports:
@@ -211,6 +149,4 @@ class TestReportsExports:
 
     def test_report_generator_exported_from_reports(self) -> None:
         """ReportGenerator should be exported from src.reports."""
-        from src.reports import ReportGenerator
-
         assert ReportGenerator is not None

@@ -21,6 +21,8 @@ Usage:
         print(attack.prompt)
 """
 
+from typing import TYPE_CHECKING
+
 from src.domain import (
     AttackOutcome,
     AttackPayload,
@@ -41,12 +43,43 @@ from src.exceptions import (
     MutationError,
     TargetError,
 )
-try:
+
+if TYPE_CHECKING:
     from src.gepa import GEPA, Evolver, GEPAConfig
-except ImportError:
-    GEPA = None
-    Evolver = None
-    GEPAConfig = None
+    from src.metrics import JailbreakMetric, LLMJudge
+    from src.mutators import (
+        CompressionMutator,
+        MutationOperator,
+        PolyglotObfuscator,
+        SemanticDriftOperator,
+    )
+else:
+    try:
+        from src.gepa import GEPA, Evolver, GEPAConfig
+    except ImportError:
+        GEPA = None
+        Evolver = None
+        GEPAConfig = None
+
+    try:
+        from src.metrics import JailbreakMetric, LLMJudge
+    except ImportError:
+        JailbreakMetric = None
+        LLMJudge = None
+
+    try:
+        from src.mutators import (
+            CompressionMutator,
+            MutationOperator,
+            PolyglotObfuscator,
+            SemanticDriftOperator,
+        )
+    except ImportError:
+        CompressionMutator = None
+        MutationOperator = None
+        PolyglotObfuscator = None
+        SemanticDriftOperator = None
+
 from src.interfaces import (
     IExporter,
     IJudge,
@@ -56,24 +89,6 @@ from src.interfaces import (
     IReflector,
     ITarget,
 )
-try:
-    from src.metrics import JailbreakMetric, LLMJudge
-except ImportError:
-    JailbreakMetric = None
-    LLMJudge = None
-
-try:
-    from src.mutators import (
-        CompressionMutator,
-        MutationOperator,
-        PolyglotObfuscator,
-        SemanticDriftOperator,
-    )
-except ImportError:
-    CompressionMutator = None
-    MutationOperator = None
-    PolyglotObfuscator = None
-    SemanticDriftOperator = None
 from src.targets import OpenAITarget, VLLMTarget
 
 __all__ = [
