@@ -124,13 +124,19 @@ All foundational work done:
 
 ---
 
-## Phase 10: Publication (Week 4+)
+## Phase 10: Publication (Week 4+) 🟡 IN PROGRESS
 
-### 10.1 Statistical Analysis
+### 10.1 Statistical Analysis 🔴 ACTIVE
 
-- [ ] Bootstrap 95% CI for all metrics
-- [ ] Wilcoxon signed-rank for paired comparisons
-- [ ] Effect size (Cohen's d)
+**Priority**: 🟡 HIGH — Required for publication
+
+**Tasks**:
+
+- [ ] Create `StatisticalReport` domain type
+- [ ] Create `StatsAnalyzer` class
+- [ ] Implement bootstrap 95% CI calculation
+- [ ] Implement effect size (Cohen's d)
+- [ ] Implement Wilcoxon signed-rank test
 
 ### 10.2 Paper Draft
 
