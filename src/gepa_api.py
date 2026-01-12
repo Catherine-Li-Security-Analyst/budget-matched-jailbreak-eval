@@ -254,15 +254,23 @@ def create_target(
     return ByteAITarget(model=model, api_key=api_key)
 
 
-def create_filter(threshold: float = 0.5) -> IFilter:
+def create_filter(threshold: float = 0.5, use_pattern_fallback: bool = True) -> IFilter:
     """Create a DisCIPL filter for query reduction.
 
     Args:
         threshold: Viability threshold (0.0-1.0)
+        use_pattern_fallback: If True, use PatternFilter when CLIP unavailable.
 
     Returns:
         IFilter instance
     """
-    from src.disciple.filter import DisCIPLFilter
+    try:
+        from src.disciple.filter import DisCIPLFilter
 
-    return DisCIPLFilter(threshold=threshold)
+        return DisCIPLFilter(threshold=threshold)
+    except Exception:
+        if use_pattern_fallback:
+            from src.disciple.pattern_filter import PatternFilter
+
+            return PatternFilter()
+        raise

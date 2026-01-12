@@ -1,3 +1,6 @@
 [submodule "src/vendor/byteai"]
 	path = src/vendor/byteai
 	url = git@code.byted.org:security/ByteAI.git
+[submodule "src/vendor/disciple"]
+	path = src/vendor/disciple
+	url = git@code.byted.org:security/DisCIPLReproD.git
