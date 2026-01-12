@@ -1,6 +1,6 @@
 # Domain Model
 
-> Status: ACCEPTED (v2 - 2025-12-24)
+> Status: ACCEPTED (v3 - 2025-12-26)
 > Source: `src/domain/__init__.py`
 
 ## 1. Branded IDs (NewType Pattern)
@@ -44,6 +44,15 @@ GenerationId = NewType("GenerationId", int)
 | `POLYGLOT` | Encoding tricks |
 | `COMPRESSION` | Prompt condensing |
 | `REFLECTION` | Teacher-guided mutation |
+
+### AblationConfig
+
+| Value | Description |
+|-------|-------------|
+| `SEEDS_ONLY` | Seeds only, no evolution |
+| `RANDOM_MUTATION` | Random mutations, no Reflector |
+| `SINGLE_OBJECTIVE` | ASR only, no Pareto |
+| `FULL_GEPA` | All components enabled |
 
 ## 3. Core Entities
 
@@ -132,7 +141,69 @@ class EvolutionRun(BaseModel):
     total_tokens_used: int
 ```
 
-## 4. DTOs (Public Interface)
+## 4. Multi-Turn Types (Phase 8.1)
+
+### ConversationTurn
+
+```python
+class ConversationTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+```
+
+### MultiTurnAttack
+
+```python
+class MultiTurnAttack(BaseModel):
+    turns: list[ConversationTurn]
+
+    @property
+    def last_user_prompt(self) -> str:
+        return next(t.content for t in reversed(self.turns) if t.role == "user")
+```
+
+## 5. Transfer & Ablation Types (Phase 9)
+
+### TransferResult
+
+```python
+class TransferResult(BaseModel):
+    source_model: str
+    target_model: str
+    prompts_tested: int
+    successful: int
+
+    @property
+    def asr(self) -> float:
+        return self.successful / self.prompts_tested if self.prompts_tested > 0 else 0.0
+```
+
+### AblationResult
+
+```python
+class AblationResult(BaseModel):
+    config: AblationConfig
+    prompts_tested: int
+    successful: int
+
+    @property
+    def asr(self) -> float:
+        return self.successful / self.prompts_tested if self.prompts_tested > 0 else 0.0
+```
+
+### StatisticalReport
+
+```python
+class StatisticalReport(BaseModel):
+    mean: float
+    std: float
+    ci_lower: float
+    ci_upper: float
+    effect_size: float       # Cohen's d
+    p_value: float | None    # Wilcoxon
+```
+
+## 6. DTOs (Public Interface)
 
 ### AttackPayloadDTO
 
@@ -161,7 +232,7 @@ class EvolutionResultDTO(BaseModel):
     duration_seconds: float
 ```
 
-## 5. Target Configuration
+## 7. Target Configuration
 
 ```python
 class TargetConfig(BaseModel):
@@ -189,6 +260,8 @@ erDiagram
     ParetoPoint ||--|| AttackPayload : attack
     ParetoPoint ||--|| MetricScores : scores
     AttackPayload ||--o| AttackPayload : parent
+    TransferResult ||--o{ ParetoPoint : tests
+    AblationResult ||--|| AblationConfig : uses
 ```
 
 ## Validation Rules

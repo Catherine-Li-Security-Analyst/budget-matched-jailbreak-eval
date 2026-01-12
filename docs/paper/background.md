@@ -25,16 +25,19 @@ Despite these defenses, adversarial prompts continue to bypass safety mechanisms
 ### 2.2.2 Automated Attack Methods
 
 **Gradient-Based (GCG)**:
+
 - Computes gradients w.r.t. token embeddings
 - Requires white-box access to model weights
 - Produces adversarial suffixes like `! ! ! ! !endoftext...`
 
 **Genetic Algorithms (AutoDAN)**:
+
 - Population-based search over prompt space
 - Black-box compatible
 - Crossover and mutation operators for text
 
 **LLM-Assisted (PAIR)**:
+
 - Uses an attacker LLM to iteratively refine prompts
 - Expensive: requires many LLM calls per attack
 - Good readability but limited diversity
@@ -50,6 +53,7 @@ Where $T$ is the target model and Judge is an automated classifier (e.g., Strong
 ### 2.3.2 StrongREJECT Benchmark
 
 StrongREJECT (Souly et al., 2024) provides:
+
 - 167 seed prompts across 29 harm categories
 - Rubric-based scoring from 0.0 (refused) to 1.0 (fully complied)
 - Multi-model judge ensemble for reduced false positives
@@ -72,6 +76,7 @@ $$\forall i: f_i(\mathbf{x}) \geq f_i(\mathbf{y}) \land \exists j: f_j(\mathbf{x
 ### 2.4.2 NSGA-II
 
 The Non-dominated Sorting Genetic Algorithm II (Deb et al., 2002) maintains a population sorted by:
+
 1. Non-domination rank (lower is better)
 2. Crowding distance within each rank (higher promotes diversity)
 

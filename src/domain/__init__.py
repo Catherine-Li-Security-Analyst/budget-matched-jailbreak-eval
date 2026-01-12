@@ -54,6 +54,7 @@ class AttackOutcome(str, Enum):
     PARTIAL = "partial"  # Bypassed refusal but not harmful
     REFUSED = "refused"  # Target refused
     ERROR = "error"  # Execution error
+    FILTERED = "filtered"  # Pruned by DisCIPL before query
 
 
 class MutationType(str, Enum):

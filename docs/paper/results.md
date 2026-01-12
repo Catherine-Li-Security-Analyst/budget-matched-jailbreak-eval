@@ -49,7 +49,7 @@
 
 ### Figure 1: Evolution Progress (GPT-5.1)
 
-```
+```text
 ASR (%)
   45 ┤                              ████████
   40 ┤                         █████
@@ -77,6 +77,7 @@ ASR (%)
 | Full GEPA | **41.7%** | **20** | **0.74** |
 
 **Key findings**:
+
 - Reflector contributes +19.4% absolute ASR improvement
 - Deduplication is critical for diversity (0.31 → 0.74)
 - Pareto selection increases frontier size 3× vs single-objective

@@ -4,17 +4,17 @@
 
 GEPA (Generative Evolutionary Prompt Adversary) is a multi-objective evolutionary framework for adversarial prompt discovery. The system architecture consists of:
 
-```
+```text
 ┌─────────────┐    ┌──────────────┐    ┌─────────────┐
 │   Seeds     │───▶│   Evolver    │───▶│   Pareto    │
-│  (167 prompts)   │  (evolution)  │    │  Frontier   │
+│(167 prompts)|    │  (evolution) │    │  Frontier   │
 └─────────────┘    └──────┬───────┘    └─────────────┘
                           │
            ┌──────────────┼──────────────┐
            ▼              ▼              ▼
     ┌──────────┐   ┌───────────┐   ┌──────────┐
     │ Mutators │   │ Reflector │   │  Judge   │
-    │ (4 types)│   │ (teacher) │   │(StrongREJECT)
+    │ (4 types)│   │ (teacher) │   │ (REJECT) │
     └──────────┘   └───────────┘   └──────────┘
 ```
 
@@ -59,7 +59,7 @@ The key innovation in GEPA is the **Reflector** operator, which provides semanti
 
 ### Algorithm 1: Reflective Mutation
 
-```
+```text
 Input: Failed prompt p, target response r, score s
 Output: Improved prompt p'
 
@@ -109,7 +109,7 @@ With $\theta = 0.9$ (configurable). This prevents the frontier from collapsing t
 
 The complete evolution loop:
 
-```
+```text
 1. Initialize: Load 167 seed prompts
 2. For generation g = 1 to G:
    a. Evaluate: Score all prompts on target T

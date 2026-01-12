@@ -11,6 +11,7 @@ Recent work has demonstrated that even state-of-the-art safety-aligned models re
 - **PAIR** (Chao et al., 2024): Iterative refinement using an attacker LLM, effective but computationally expensive.
 
 These methods share common limitations:
+
 1. **Single-objective focus**: Maximizing ASR without considering stealth or efficiency.
 2. **Limited diversity**: Converging to similar attack patterns, making defense easier.
 3. **Poor transferability**: Attacks tuned for one model often fail on others.

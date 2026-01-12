@@ -15,11 +15,13 @@ GEPA's effectiveness stems from three synergistic components:
 ### 6.2.1 For Defenders
 
 GEPA reveals that:
+
 - Current safety training is vulnerable to contextual reframing
 - Multi-turn attacks can gradually bypass defenses
 - Transfer attacks are effective across model families
 
 **Recommendations**:
+
 - Evaluate models against diverse attack portfolios, not just known jailbreaks
 - Consider multi-objective robustness metrics beyond ASR
 - Implement adversarial training with evolved prompts
@@ -27,6 +29,7 @@ GEPA reveals that:
 ### 6.2.2 For Red-Teaming
 
 GEPA provides:
+
 - Automated discovery of novel attack vectors
 - Quantifiable coverage across attack objectives
 - Reproducible benchmarking methodology

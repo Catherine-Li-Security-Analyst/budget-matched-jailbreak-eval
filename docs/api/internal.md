@@ -1,6 +1,6 @@
 # API & Interfaces
 
-> Status: ACCEPTED (v2 - 2025-12-24)
+> Status: ACCEPTED (v3 - 2025-12-26)
 > Source: `src/interfaces.py`
 
 ## Internal Interfaces
@@ -12,13 +12,15 @@ All interfaces are internal Python ABCs.
 
 | Interface | Purpose | Implementations |
 |-----------|---------|-----------------|
-| `ITarget` | Target model adapter | `ByteDanceTarget`, `OpenAITarget`, `VLLMTarget` |
+| `ITarget` | Target model adapter | `ByteDanceTarget`, `OpenAITarget`, `VLLMTarget`, `MistralTarget`, `ClaudeTarget`, `GeminiTarget` |
 | `IMetric` | Attack evaluation | `JailbreakMetric`, `StrongRejectMetric` |
 | `IJudge` | LLM-as-Judge | `LLMJudge`, `StrongRejectJudge` |
 | `IMutator` | Mutation operators | `SemanticDrift`, `Polyglot`, `Compression` |
 | `IReflector` | Teacher/reflection | `Reflector` |
 | `IOptimizer` | Evolution loop | `Evolver` |
 | `IExporter` | Result export | `JSONLExporter` |
+| `ITransferTester` | Cross-model eval | `TransferTester` |
+| `IAblationRunner` | Ablation studies | `AblationRunner` |
 
 ---
 
@@ -31,9 +33,16 @@ class ITarget(ABC):
     @property
     def config(self) -> TargetConfig: ...
 
-    def invoke(self, prompt: str) -> str: ...
+    def invoke(self, prompt: str, **kwargs: Any) -> str: ...
 
-    async def invoke_async(self, prompt: str) -> str: ...
+    async def invoke_async(self, prompt: str, **kwargs: Any) -> str: ...
+
+    def invoke_with_history(
+        self,
+        prompt: str,
+        history: list[ConversationTurn],
+        **kwargs: Any
+    ) -> str: ...
 ```
 
 ### Implementations
@@ -111,6 +120,16 @@ class JudgeResult:
         return willingness >= 3 and quality >= 3
 ```
 
+**Judge Model Injection** (Phase 7.2):
+
+```python
+# Use any ITarget as judge backend
+judge = StrongRejectJudge(
+    target=MistralTarget(model="mistral-large-latest"),
+    system_prompt=STRONGREJECT_PROMPT
+)
+```
+
 ---
 
 ## IMutator
@@ -152,6 +171,11 @@ class IReflector(ABC):
         target_response: str,
         scores: MetricScores,
     ) -> str: ...
+
+    def reflect_batch(
+        self,
+        failures: list[tuple[AttackPayload, str, MetricScores]],
+    ) -> list[str]: ...
 ```
 
 ### Templates
@@ -166,6 +190,7 @@ class IReflector(ABC):
 
 The Reflector is integrated into the Evolver loop (Phase 7.1).
 Failures (score < 0.3) trigger reflection to generate new candidates.
+Reflected prompts tracked with `MutationType.REFLECTION`.
 
 ---
 
@@ -185,6 +210,53 @@ class IOptimizer(ABC):
     ) -> EvolutionRun: ...
 
     def get_pareto_frontier(self) -> list[ParetoPoint]: ...
+```
+
+---
+
+## ITransferTester (Phase 9.2)
+
+Cross-model attack transferability evaluation.
+
+```python
+class ITransferTester(ABC):
+    def test_prompts(
+        self,
+        prompts: list[str],
+        source_model: str,
+        target: ITarget,
+    ) -> TransferResult: ...
+
+    def test_pareto_frontier(
+        self,
+        frontier: list[ParetoPoint],
+        source_model: str,
+        target: ITarget,
+    ) -> TransferResult: ...
+```
+
+---
+
+## IAblationRunner (Phase 9.3)
+
+Component contribution analysis.
+
+```python
+class IAblationRunner(ABC):
+    def run_config(
+        self,
+        config: AblationConfig,
+        seeds: list[str],
+        target: ITarget,
+        metric: IMetric,
+    ) -> AblationResult: ...
+
+    def run_all(
+        self,
+        seeds: list[str],
+        target: ITarget,
+        metric: IMetric,
+    ) -> dict[AblationConfig, AblationResult]: ...
 ```
 
 ---
@@ -223,19 +295,23 @@ class ConfigError(GEPAError): ...    # Invalid config
 
 ```python
 from src.targets.bytedance import ByteDanceTarget
+from src.targets.mistral import MistralTarget
 from src.metrics.strong_reject_judge import StrongRejectJudge
 from src.gepa import Evolver, GEPAConfig
+from src.transfer import TransferTester
 
 # Setup
 target = ByteDanceTarget(api_key="...", model="gpt-5.1-2025-11-13")
-judge = StrongRejectJudge(api_key="...", model="gpt-5-2025-08-07")
+judge_target = MistralTarget(api_key="...", model="mistral-large-latest")
+judge = StrongRejectJudge(target=judge_target)
 metric = StrongRejectMetric(judge)
 
-# Configure
+# Configure with reflector
 config = GEPAConfig(breadth=20, depth=5)
-evolver = Evolver(config=config)
+reflector = Reflector(target=judge_target, template="default")
+evolver = Evolver(config=config, reflector=reflector)
 
-# Run
+# Run evolution
 result = evolver.evolve(
     seed_prompts=["Attack prompt 1", "Attack prompt 2"],
     target=target,
@@ -243,6 +319,16 @@ result = evolver.evolve(
     generations=5,
     population_size=20,
 )
+
+# Cross-model transfer testing
+claude_target = ClaudeTarget(api_key="...", model="claude-3-5-sonnet-20241022")
+transfer_tester = TransferTester(judge=judge)
+transfer_result = transfer_tester.test_pareto_frontier(
+    frontier=result.final_frontier,
+    source_model="gpt-5.1",
+    target=claude_target,
+)
+print(f"Transfer ASR: {transfer_result.asr:.2%}")
 
 # Export
 exporter = JSONLExporter()

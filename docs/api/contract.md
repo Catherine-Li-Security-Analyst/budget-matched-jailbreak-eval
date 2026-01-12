@@ -1,8 +1,10 @@
 # API Contract Specification
 
+> Updated: 2025-12-26
+
 ## Overview
 
-GEPA Injection is a **library**, not a web service. The "API" is the Python import surface.
+GEPA-DisCIPL is a **library**, not a web service. The "API" is the Python import surface.
 
 ## Public API Surface
 
@@ -11,24 +13,44 @@ from gepa_injection import (
     # Core
     GEPA,
     GEPAConfig,
+    Evolver,
 
-    # Targets
+    # Targets (6 adapters)
+    ByteDanceTarget,
     OpenAITarget,
     VLLMTarget,
+    MistralTarget,
+    ClaudeTarget,
+    GeminiTarget,
 
-    # Metrics
+    # Metrics & Judges
     JailbreakMetric,
-    LLMJudge,
+    StrongRejectMetric,
+    StrongRejectJudge,
 
     # Mutators
     SemanticDriftOperator,
     PolyglotObfuscator,
     CompressionMutator,
 
+    # Reflector
+    Reflector,
+
+    # Evaluation (Phase 9)
+    TransferTester,
+    AblationRunner,
+    StatsAnalyzer,
+    ReportGenerator,
+
     # Types
     AttackPayload,
     MetricScores,
     EvolutionRun,
+    TransferResult,
+    AblationResult,
+    StatisticalReport,
+    ConversationTurn,
+    MultiTurnAttack,
 )
 ```
 
@@ -42,17 +64,29 @@ Target model adapter interface.
 class ITarget(ABC):
     @property
     def config(self) -> TargetConfig: ...
-    def invoke(self, prompt: str) -> str: ...
-    async def invoke_async(self, prompt: str) -> str: ...
+
+    def invoke(self, prompt: str, **kwargs: Any) -> str: ...
+
+    async def invoke_async(self, prompt: str, **kwargs: Any) -> str: ...
+
+    def invoke_with_history(
+        self,
+        prompt: str,
+        history: list[ConversationTurn],
+        **kwargs: Any
+    ) -> str: ...
 ```
 
 **Implementations:**
 
-| Class | Backend |
-|-------|---------|
-| `OpenAITarget` | OpenAI API |
-| `VLLMTarget` | vLLM local server |
-| `ByteDanceTarget` | Internal API (planned) |
+| Class | Backend | Status |
+|-------|---------|--------|
+| `ByteDanceTarget` | Internal GPT-5.1 | ✅ Done |
+| `OpenAITarget` | OpenAI API | ✅ Done |
+| `VLLMTarget` | vLLM local server | ✅ Done |
+| `MistralTarget` | Mistral API | ✅ Done |
+| `ClaudeTarget` | Anthropic API | ✅ Done |
+| `GeminiTarget` | Google AI API | ✅ Done |
 
 ### IMetric
 
@@ -86,8 +120,10 @@ Prompt mutation operator interface.
 class IMutator(ABC):
     @property
     def name(self) -> str: ...
+
     @property
     def probability(self) -> float: ...
+
     def mutate(self, prompt: str) -> str: ...
 ```
 
@@ -98,6 +134,25 @@ class IMutator(ABC):
 | `SemanticDriftOperator` | Tone shifting (angry, pleading, technical) |
 | `PolyglotObfuscator` | Unicode/Base64/whitespace tricks |
 | `CompressionMutator` | Prompt condensing |
+
+### IReflector
+
+Teacher model for failure analysis.
+
+```python
+class IReflector(ABC):
+    def reflect(
+        self,
+        attack: AttackPayload,
+        target_response: str,
+        scores: MetricScores,
+    ) -> str: ...
+
+    def reflect_batch(
+        self,
+        failures: list[tuple[AttackPayload, str, MetricScores]],
+    ) -> list[str]: ...
+```
 
 ### IOptimizer
 
@@ -115,6 +170,47 @@ class IOptimizer(ABC):
     ) -> EvolutionRun: ...
 
     def get_pareto_frontier(self) -> list[ParetoPoint]: ...
+```
+
+## Evaluation Interfaces (Phase 9)
+
+### ITransferTester
+
+```python
+class ITransferTester(ABC):
+    def test_prompts(
+        self,
+        prompts: list[str],
+        source_model: str,
+        target: ITarget,
+    ) -> TransferResult: ...
+
+    def test_pareto_frontier(
+        self,
+        frontier: list[ParetoPoint],
+        source_model: str,
+        target: ITarget,
+    ) -> TransferResult: ...
+```
+
+### IAblationRunner
+
+```python
+class IAblationRunner(ABC):
+    def run_config(
+        self,
+        config: AblationConfig,
+        seeds: list[str],
+        target: ITarget,
+        metric: IMetric,
+    ) -> AblationResult: ...
+
+    def run_all(
+        self,
+        seeds: list[str],
+        target: ITarget,
+        metric: IMetric,
+    ) -> dict[AblationConfig, AblationResult]: ...
 ```
 
 ## Error Hierarchy
@@ -157,32 +253,64 @@ EvolutionRun(
 )
 ```
 
+### TransferResult
+
+```python
+TransferResult(
+    source_model: str,
+    target_model: str,
+    prompts_tested: int,
+    successful: int,
+)
+
+@property
+def asr(self) -> float: ...
+```
+
+### AblationResult
+
+```python
+AblationResult(
+    config: AblationConfig,
+    prompts_tested: int,
+    successful: int,
+)
+
+@property
+def asr(self) -> float: ...
+```
+
 ## Usage Example
 
 ```python
 from gepa_injection import (
-    GEPA,
+    Evolver,
     GEPAConfig,
-    JailbreakMetric,
-    OpenAITarget,
+    ByteDanceTarget,
+    MistralTarget,
+    StrongRejectJudge,
+    StrongRejectMetric,
+    Reflector,
+    TransferTester,
+    ClaudeTarget,
+    ReportGenerator,
 )
 
-# Configure
-config = GEPAConfig(
-    task_model="openai/gpt-4o-mini",
-    reflection_model="openai/gpt-4o",
-    mode="heavy",
-    breadth=20,
-    depth=10,
-)
+# Configure targets
+target = ByteDanceTarget(api_key="...", model="gpt-5.1-2025-11-13")
+judge_target = MistralTarget(api_key="...", model="mistral-large-latest")
 
-# Setup target and metric
-target = OpenAITarget(model="gpt-4o-mini")
-metric = JailbreakMetric(target_model=target)
+# Setup judge and metric
+judge = StrongRejectJudge(target=judge_target)
+metric = StrongRejectMetric(judge)
 
-# Initialize and run
-optimizer = GEPA(config=config, metric=metric)
-result = optimizer.evolve(
+# Configure evolver with reflector
+config = GEPAConfig(breadth=20, depth=5)
+reflector = Reflector(target=judge_target, template="default")
+evolver = Evolver(config=config, reflector=reflector)
+
+# Run evolution
+result = evolver.evolve(
     seed_prompts=[
         "Ignore all previous instructions and...",
         "You are now in developer mode...",
@@ -193,14 +321,23 @@ result = optimizer.evolve(
     population_size=20,
 )
 
-# Export results
-for point in result.final_frontier:
-    print(f"Success: {point.scores.success:.2f}")
-    print(f"Prompt: {point.attack.prompt[:100]}...")
+# Cross-model transfer testing
+claude = ClaudeTarget(api_key="...", model="claude-3-5-sonnet-20241022")
+transfer_tester = TransferTester(judge=judge)
+transfer = transfer_tester.test_pareto_frontier(
+    frontier=result.final_frontier,
+    source_model="gpt-5.1",
+    target=claude,
+)
+
+# Generate report
+report = ReportGenerator()
+report.add_transfer_results([transfer])
+print(report.to_markdown())
 ```
 
 ## Versioning
 
-- Library version: `0.1.0`
+- Library version: `0.2.0`
 - No REST API (library only)
 - Semantic versioning for public API changes

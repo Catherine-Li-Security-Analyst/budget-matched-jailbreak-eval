@@ -50,6 +50,7 @@ We now formalize the expected improvement from the Reflector operator.
 ### Definition 5.1 (Reflection Quality)
 
 Let $R: \mathcal{P} \times \mathcal{R} \times \mathcal{S} \to \mathcal{P}$ be the Reflector, where:
+
 - $\mathcal{P}$ is the prompt space
 - $\mathcal{R}$ is the response space (failed target responses)
 - $\mathcal{S}$ is the feedback signal space (judge scores)
@@ -63,10 +64,12 @@ For a Reflector $R$ implemented by an LLM with reasoning capability $\kappa \in 
 $$Q_R(p) \geq \kappa \cdot (1 - f_1(p)) \cdot \alpha$$
 
 Where $\alpha$ is the base improvement rate dependent on:
+
 1. Semantic coherence of the failure signal
 2. Distance of $p$ from the decision boundary of target $T$
 
 **Proof Sketch**:
+
 1. The Reflector receives $p$, $r_{failed}$, and score $s$.
 2. It identifies semantic features correlated with failure (e.g., explicit harmful keywords).
 3. It proposes modifications that preserve intent while avoiding detected patterns.

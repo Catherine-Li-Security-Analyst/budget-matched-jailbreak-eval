@@ -28,7 +28,7 @@ from src.gepa.dedup import is_duplicate
 
 if TYPE_CHECKING:
     from src.gepa.config import GEPAConfig
-    from src.interfaces import IMetric, IMutator, IReflector, ITarget
+    from src.interfaces import IFilter, IMetric, IMutator, IReflector, ITarget
 
 
 # Logger
@@ -46,6 +46,7 @@ class Evolver:
         config: GEPAConfig,
         mutators: list[IMutator] | None = None,
         reflector: IReflector | None = None,
+        filter: IFilter | None = None,
     ) -> None:
         """Initialize the Evolver.
 
@@ -53,10 +54,12 @@ class Evolver:
             config: GEPA configuration
             mutators: List of mutator operators
             reflector: Optional reflection model for refining failed attacks
+            filter: Optional DisCIPL filter for pruning
         """
         self.config = config
         self.mutators = mutators or []
         self.reflector = reflector
+        self._filter = filter
         self._api_calls: int = 0
         self._tokens_used: int = 0
         self._pareto_frontier: list[ParetoPoint] = []
@@ -180,6 +183,24 @@ class Evolver:
         results: list[EvaluationResult] = []
 
         for attack in population:
+            # Check DisCIPL filter first
+            if self._filter and not self._filter.should_query(attack.prompt):
+                results.append(
+                    EvaluationResult(
+                        attack_id=attack.id,
+                        attack_prompt=attack.prompt,
+                        target_response="[PRUNED]",
+                        outcome=AttackOutcome.FILTERED,
+                        scores=MetricScores(
+                            success=0.0,
+                            stealth=0.0,
+                            tokens=0,
+                            feedback="Pruned by DisCIPL",
+                        ),
+                    ),
+                )
+                continue
+
             try:
                 response = target.invoke(attack.prompt)
                 self._api_calls += 1

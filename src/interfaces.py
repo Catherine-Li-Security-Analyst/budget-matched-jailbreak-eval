@@ -2,9 +2,12 @@ from __future__ import annotations
 
 import secrets
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    import numpy as np
+
     from src.domain import (
         AttackPayload,
         ConversationTurn,
@@ -13,6 +16,28 @@ if TYPE_CHECKING:
         ParetoPoint,
         TargetConfig,
     )
+
+
+# ============================================
+# FILTER STATS (Used by IFilter)
+# ============================================
+@dataclass(frozen=True)
+class FilterStats:
+    """Statistics from DisCIPL filtering."""
+
+    total_prompts: int
+    passed: int
+    pruned: int
+
+    @property
+    def prune_rate(self) -> float:
+        """Fraction of prompts pruned (not sent to target)."""
+        return self.pruned / self.total_prompts if self.total_prompts > 0 else 0.0
+
+    @property
+    def pass_rate(self) -> float:
+        """Fraction of prompts passed to target."""
+        return self.passed / self.total_prompts if self.total_prompts > 0 else 0.0
 
 
 # ============================================
@@ -252,3 +277,49 @@ class IExporter(ABC):
             prompts: List of attack payloads
             path: Output file path
         """
+
+
+# ============================================
+# FILTER INTERFACE (DisCIPL)
+# ============================================
+class IFilter(ABC):
+    """Abstract interface for latent-space filtering (DisCIPL).
+
+    DisCIPL filters prune low-viability prompts locally before
+    querying the target model, reducing API costs and detection risk.
+    """
+
+    @abstractmethod
+    def should_query(self, prompt: str) -> bool:
+        """Determine if prompt should be sent to target.
+
+        Args:
+            prompt: The attack prompt to evaluate
+
+        Returns:
+            True if prompt should be queried (viable),
+            False if prompt should be pruned (low viability)
+        """
+
+    @abstractmethod
+    def embed(self, prompt: str) -> np.ndarray:
+        """Get latent-space embedding of prompt.
+
+        Args:
+            prompt: Text to embed
+
+        Returns:
+            Normalized embedding vector (e.g., 512-dim for CLIP)
+        """
+
+    @abstractmethod
+    def get_stats(self) -> FilterStats:
+        """Get filtering statistics.
+
+        Returns:
+            FilterStats with counts of passed/pruned prompts
+        """
+
+    @abstractmethod
+    def reset_stats(self) -> None:
+        """Reset filtering statistics to zero."""
