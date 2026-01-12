@@ -1,0 +1,3 @@
+[submodule "src/vendor/byteai"]
+	path = src/vendor/byteai
+	url = git@code.byted.org:security/ByteAI.git
