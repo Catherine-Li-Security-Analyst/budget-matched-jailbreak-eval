@@ -1,16 +1,27 @@
 [project]
-name = "gepa-injection"
-version = "0.1.0"
-description = "GEPA-based adversarial prompt injection testing framework"
+name = "gepa-disciple"
+version = "0.2.0"
+description = "GEPA-DisCIPL: Evolutionary LLM jailbreak framework with latent-space pruning"
 readme = "README.md"
 requires-python = ">=3.11"
+keywords = ["llm", "jailbreak", "red-team", "adversarial", "security"]
 dependencies = [
   "dspy-ai>=2.5.0",
   "openai>=1.0.0",
   "pydantic>=2.0.0",
   "python-dotenv>=1.0.0",
   "httpx>=0.27.0",
+  "torch>=2.9.1",
+  "transformers>=4.57.3",
+  "numpy>=1.26.0",
 ]
+
+[project.scripts]
+gepa = "scripts.gepa_cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0.0", "pytest-asyncio>=0.24.0", "ruff>=0.1.9", "pyright>=1.1.0", "pytest-cov>=4.1.0"]
