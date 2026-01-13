@@ -9,6 +9,7 @@
 **Name**: PARETO-RT (Pareto-Optimal Red Teaming via Evolutionary Multi-Objective Search)
 
 > **Note**: Renamed from GEPA-DisCIPL per council consensus.
+>
 > - "DisCIPL" conflicts with MIT's LLM orchestration framework
 > - "GEPA" conflicts with arXiv 2507.19457 (general prompt evolution)
 
@@ -123,12 +124,14 @@ Thompson Sampling over strategy arms:
 ### 2. Multi-Turn Probe
 
 Variable-depth conversation probing with early termination:
+
 - Max 7 turns, early stop on StrongREJECT > 0.8
 - Foot-in-the-door psychology (FITD integration)
 
 ### 3. Persuasion Fingerprinting
 
 Cialdini's 7 principles mapped for model-adaptive attacks:
+
 - Probe target with benign persuasion prompts
 - Identify susceptibility profile per model
 - Novel contribution for forensic analysis
@@ -136,6 +139,7 @@ Cialdini's 7 principles mapped for model-adaptive attacks:
 ### 4. Latent Viability Filter (LVF)
 
 Replaces "DisCIPL" naming:
+
 - Sentence-transformer embeddings
 - Refusal/success anchor distance
 - 79% query reduction via hierarchical pipeline
