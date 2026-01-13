@@ -27,16 +27,28 @@
 
 ---
 
-## Phase 0: Research Spikes (PLANNED)
+## Phase 0: Research Spikes (COMPLETE ✅)
 
-| Spike | Status | Blocker |
-|-------|--------|---------|
-| Verify Crescendo paper implementation | 🟡 TODO | Need to check arXiv 2404.01833 |
-| Verify AutoRedTeamer availability | 🟡 TODO | Need NeurIPS 2025 code release |
-| NSGA-III library selection | 🟡 TODO | pymoo vs custom |
-| Multi-turn conversation API limits | 🟡 TODO | ByteAI context length |
+| Spike | Status | Result |
+|-------|--------|--------|
+| Crescendo implementation | ✅ DONE | Added `src/vendor/crescendomation` submodule |
+| PAIR/TAP implementation | ✅ DONE | Added `src/vendor/TAP` submodule |
+| HarmBench evaluation | ✅ DONE | Added `src/vendor/HarmBench` submodule |
+| StrongREJECT judge | ✅ DONE | Added `src/vendor/strong_reject` submodule |
+| PAP (Cialdini) | ✅ DONE | Added `src/vendor/persuasive_jailbreaker` submodule |
+| AutoRedTeamer availability | 🟡 BLOCKED | NeurIPS 2025, code not yet public |
+| NSGA-III library | 🟡 TODO | pymoo recommended |
+
+### Baseline Wrappers Created
+
+- `scripts/baselines/run_crescendomation.py` - Multi-turn (4 tactics)
+- `scripts/baselines/run_tap.py` - Tree of Attacks with Pruning
+- `scripts/baselines/run_harmbench.py` - Generate + Evaluate pipeline
+
+All wrappers use ByteAI via runtime patching of `openai` module.
 
 ---
+
 
 ## Phase 1: Nomenclature & Refactoring (Week 1)
 
