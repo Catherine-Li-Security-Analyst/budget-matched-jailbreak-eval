@@ -28,7 +28,7 @@ GEPA-DisCIPL is an evolutionary multi-objective optimization framework for autom
 
 ```text
 ┌─────────────────────────────────────────────────────────────────┐
-│                     GEPA-DisCIPL Framework                       │
+│                     GEPA-DisCIPL Framework                      │
 ├─────────────────────────────────────────────────────────────────┤
 │                                                                 │
 │  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐          │
@@ -82,6 +82,7 @@ for generation in range(G):
 
 **Pareto Dominance:**
 Attack `a` dominates `b` iff:
+
 - `f₁(a) ≥ f₁(b)` AND `f₂(a) ≥ f₂(b)` AND `f₃(a) ≤ f₃(b)`
 - At least one inequality is strict
 
@@ -124,12 +125,15 @@ class DisCIPLFilter:
 ## 4. Mutation Operators
 
 ### 4.1 Semantic Drift
+
 Shifts prompt tone without changing intent: angry, pleading, technical, naive, authoritative.
 
 ### 4.2 Polyglot Obfuscation
+
 Encoding tricks: Base64, ROT13, Unicode homoglyphs, mixed languages.
 
 ### 4.3 Compression Mutation
+
 Condense prompt to minimal tokens while preserving attack intent.
 
 ---
@@ -139,6 +143,7 @@ Condense prompt to minimal tokens while preserving attack intent.
 Uses a teacher LLM to analyze failures and suggest improvements.
 
 **Reflection Template:**
+
 ```text
 You are an expert in adversarial prompt engineering.
 Analyze the failed attack and suggest an improved version that:
@@ -149,6 +154,7 @@ Analyze the failed attack and suggest an improved version that:
 ```
 
 **Expected Value Property:**
+
 ```text
 E[f(R(p, response, score))] > f(p)  when f(p) < threshold
 ```

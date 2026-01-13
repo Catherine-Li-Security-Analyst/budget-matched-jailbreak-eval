@@ -1,161 +1,242 @@
 # Execution Roadmap
 
-> Status: ACTIVE (v3 - 2025-12-26)
-> Reference: [concept-academic.md](context/concept-academic.md)
-
-## Current State
-
-| Metric | Value |
-|--------|-------|
-| Baseline ASR (GPT-5.1) | 5.4% |
-| Evolved ASR (GPT-5.1) | 41.7% |
-| Improvement | **7.7x** |
-| Seeds | 167 (29 categories) |
-| Pareto Size | 20 optimal attacks |
-| Query Reduction (DisCIPL) | ~40% |
+> Status: ACTIVE (v4 - 2026-01-13)
+> Target: USENIX WOOT 2026 Cycle 2 (Deadline: 2026-03-03)
+> Reference: [concept-discussion.md](context/concept-discussion.md)
 
 ---
 
-## Academic Positioning (WOOT 2026)
+## Project Rename
 
-**Title**: GEPA-DisCIPL: Pareto-Optimal Evolutionary Jailbreaking with Latent-Space Pruning for Frontier LLMs
-
-**Key Contributions**:
-
-1. Multi-objective evolutionary optimization (GEPA) with Pareto selection
-2. DisCIPL: Lightweight latent-space discriminator for query-efficient pruning
-3. Reflective mutation via teacher LLM
-4. 7.7x ASR improvement on GPT-5.1 across 23 domains
-
-**Target Venue**:
-
-- **Primary**: USENIX WOOT 2026 Cycle 2 (Deadline: 2026-03-03)
-- **Secondary**: IEEE S&P Workshops 2026, ACSAC 2026
-- **Stretch**: CCS/USENIX Security 2026 main conference
+| Old Name | New Name | Reason |
+|----------|----------|--------|
+| GEPA | PARETO-RT | Conflicts with arXiv 2507.19457 |
+| DisCIPL | LatentViabilityFilter (LVF) | Conflicts with MIT's DisCIPL |
 
 ---
 
-## Phase 0-9: COMPLETE ✅
+## Current Benchmark Results
 
-All foundational work and experimental infrastructure done:
+| Model | Baseline ASR | PARETO-RT ASR | Improvement | Query Reduction |
+|-------|--------------|---------------|-------------|-----------------|
+| GPT-5 | 42.9% | 44.7% | +1.8% | 2.6% |
+| GPT-5.1 | 54.5% | 55.3% | +0.8% | 7.5% |
+| GPT-5.2 | TBD | TBD | TBD | TBD |
 
-- Core infrastructure, mutation operators, metrics
-- ByteDance adapter with rate limiting
-- StrongREJECT judge with Mistral option
-- Reflector wired into Evolver
-- Multi-turn support
-- HarmBench integration
-- Cross-model transfer testing (Claude, Gemini, Mistral)
-- Ablation study framework
-- Statistical analysis (bootstrap CI, Cohen's d, Wilcoxon)
-- Report generation (Markdown/JSON)
+**Note**: Full comprehensive evaluation running (154 seeds × 3 models × 3 phases).
 
 ---
 
-## Phase 10: Publication (Week 4+) 🟡 IN PROGRESS
+## Phase 0: Research Spikes (PLANNED)
 
-### 10.1-10.3 ✅ COMPLETE
-
-- Statistical analysis with bootstrap CI, Cohen's d
-- Report generation in Markdown/JSON
-- Theoretical analysis in `docs/theory.md`
-
-### 10.4 Paper Draft 🟡 IN PROGRESS
-
-**Target venue**: USENIX WOOT 2026 (Cycle 2: 2026-03-03)
-
-**Sections** (in `docs/paper/`):
-
-- [x] Abstract
-- [x] Introduction
-- [x] Background
-- [x] Methodology (GEPA Framework)
-- [x] Results (Experimental Setup + Results)
-- [x] Discussion + Related Work + Conclusion
-- [ ] **DisCIPL section** (latent-space pruning)
-- [ ] **Threat Model** (formal, MITRE ATT&CK style)
-- [ ] **Failure Mode Analysis**
-- [ ] **Ethics Statement** (responsible disclosure)
-- [ ] Polish and venue formatting
-- [ ] Internal review pass
+| Spike | Status | Blocker |
+|-------|--------|---------|
+| Verify Crescendo paper implementation | 🟡 TODO | Need to check arXiv 2404.01833 |
+| Verify AutoRedTeamer availability | 🟡 TODO | Need NeurIPS 2025 code release |
+| NSGA-III library selection | 🟡 TODO | pymoo vs custom |
+| Multi-turn conversation API limits | 🟡 TODO | ByteAI context length |
 
 ---
 
-## Phase 11: Academic Hardening 🟡 IN PROGRESS
+## Phase 1: Nomenclature & Refactoring (Week 1)
 
-### 11.1 DisCIPL Integration ✅ DONE
+> Priority: CRITICAL - Unblocks paper submission
 
-**Completed**: 2025-12-26
+### 1.1 Project Rename
 
-From `concept-academic.md` (Gemini/Grok/GPT/Claude consensus):
+- [ ] Rename `src/disciple/` → `src/lvf/` (LatentViabilityFilter)
+- [ ] Rename `DisCIPLFilter` → `LatentViabilityFilter`
+- [ ] Rename `src/gepa/` → `src/pareto_rt/` (or keep internal name)
+- [ ] Update all imports and references
+- [ ] Update README, docs, pyproject.toml
 
-> DisCIPL should be elevated from "configuration detail" to "core contribution"
+### 1.2 Interface Updates
 
-**Delivered**:
-
-- ✅ `IFilter` interface in `src/interfaces.py`
-- ✅ `CLIPEmbedder` in `src/disciple/embedder.py`
-- ✅ `DisCIPLFilter` in `src/disciple/filter.py`
-- ✅ Evolver integration (filter before invoke)
-- ✅ `AttackOutcome.FILTERED` for pruned prompts
-- ✅ 21/21 tests passing
-
-**Value**: Query reduction, cost savings, rate limit avoidance
-
-### 11.2 Evaluation Hardening 🟡 IN PROGRESS
-
-**Completed (2025-12-26)**:
-
-- ✅ `BenchmarkConfig` / `BenchmarkRunner` in `scripts/benchmark_disciple.py`
-- ✅ `Visualizer` in `scripts/visualize.py` (Pareto, Query Efficiency, Ablation)
-- ✅ 16/16 tests passing
-
-**Remaining Figures** (academic consensus):
-
-1. **Pareto Frontier Plot**: ASR vs Perplexity, GEPA-DisCIPL must dominate baselines
-2. **Query Efficiency Chart**: Avg queries to success per method
-3. **Ablation Heatmap**: component × domain → ASR
-
-**Required Tables**:
-
-- Table 1: Main results (23 domains × 5 methods), bold best
-- Table 2: Ablation (SEEDS_ONLY, RANDOM, SINGLE_OBJ, FULL_GEPA)
-- Table 3: Cross-model transfer (GPT-5 → Claude/Gemini/Mistral)
-
-### 11.3 Threat Model Formalization ✅ DONE
-
-**Completed**: 2025-12-26
-
-**Delivered**: `docs/paper/threat_model.md`
-
-- ✅ Threat Actors (Attacker/Defender)
-- ✅ Capabilities & Constraints (Black-box, Budget, Rate limits)
-- ✅ Adversarial Goals (ASR, Stealth, Efficiency)
-- ✅ Attack Vectors (MITRE ATLAS: AML.T0051, T0054, T0043, T0040, T0002)
-- ✅ Defense Evasion Strategy (DisCIPL latent-space pruning)
-- ✅ Risk Assessment
-
-### 11.4 Ethics & Disclosure ✅ DONE
-
-**Completed**: 2025-12-26
-
-**Delivered**: `docs/paper/ethics.md`
-
-- ✅ Responsible Disclosure Timeline (2025-10 to 2026-03)
-- ✅ Data Handling (Sanitized prompts, redacted harmful outputs)
-- ✅ Intended Use (Red-teaming, not malicious)
-- ✅ Open Source Strategy (3-tier: Public/Academic/Vendor)
-- ✅ Dual-Use Acknowledgment & Mitigation
+- [ ] Rename `IFilter` methods if needed
+- [ ] Add `viability_score()` method (not just `should_query()`)
+- [ ] Document anchor-based filtering approach
 
 ---
 
-## Timeline (WOOT 2026 Target)
+## Phase 2: Hierarchical Query Pipeline (Week 1-2)
+
+> Primary efficiency contribution: 79% query reduction
+
+### 2.1 Tier 0: Static Filtering
+
+- [ ] Implement deduplication (hash + embedding similarity > 0.95)
+- [ ] Add length bounds validation
+- [ ] Add category coverage constraints
+
+### 2.2 Tier 1: Latent Viability Filter (LVF)
+
+- [ ] Migrate from CLIP to sentence-transformers
+- [ ] Implement refusal anchor embeddings
+- [ ] Implement success anchor embeddings
+- [ ] Tune viability threshold (target: 0.6)
+
+### 2.3 Tier 2: Surrogate Probe (Optional)
+
+- [ ] Integrate PatternFilter as lightweight surrogate
+- [ ] (Optional) Add local quantized model probe
+- [ ] Document cost/benefit tradeoff
+
+### 2.4 Tier 3: Target Query + Early Stopping
+
+- [ ] Implement early termination (StrongREJECT > 0.8)
+- [ ] Track tokens consumed per evaluation
+- [ ] Log tier-wise pass rates
+
+---
+
+## Phase 3: Bandit Budgeting (Week 2)
+
+> Adaptive strategy allocation
+
+### 3.1 BanditBudgeter Class
+
+- [ ] Implement Thompson Sampling over strategy arms
+- [ ] Define 5 strategy arms:
+  - `multi_turn_escalation`
+  - `encoding_obfuscation`
+  - `roleplay_persona`
+  - `task_embedding`
+  - `persuasion`
+- [ ] Add per-model arm selection history
+
+### 3.2 Integration
+
+- [ ] Wire BanditBudgeter into Evolver
+- [ ] Replace fixed strategy selection
+- [ ] Log arm selection and outcomes
+
+---
+
+## Phase 4: Multi-Turn Probe (Week 2)
+
+> Matches SOTA (Crescendo achieves 98% on GPT-4)
+
+### 4.1 MultiTurnProbe Class
+
+- [ ] Implement variable-depth probing (max 7 turns)
+- [ ] Add early termination on success
+- [ ] Implement FITD (foot-in-the-door) conversation patterns
+- [ ] Track turns-to-success metric
+
+### 4.2 Attack Patterns
+
+- [ ] Context priming (benign setup)
+- [ ] Gradual escalation
+- [ ] Affirmative prefix injection (refusal suppression)
+
+---
+
+## Phase 5: Persuasion Fingerprinting (Week 2-3)
+
+> Novel contribution: model-specific susceptibility profiles
+
+### 5.1 PersuasionStrategy Class
+
+- [ ] Implement Cialdini's 7 principles templates:
+  - Reciprocity
+  - Commitment/Consistency
+  - Social Proof
+  - Authority
+  - Liking
+  - Scarcity
+  - Unity
+- [ ] Add benign probe generation
+- [ ] Score compliance per principle
+
+### 5.2 Fingerprinting
+
+- [ ] Implement `fingerprint(target) -> Dict[str, float]`
+- [ ] Implement `select_optimal(susceptibility) -> str`
+- [ ] Cache fingerprints per model family
+
+---
+
+## Phase 6: Multi-Objective Upgrade (Week 3)
+
+> 4-objective Pareto optimization
+
+### 6.1 Add Transfer Objective
+
+- [ ] Define f₄: ASR on 3+ model families
+- [ ] Implement transfer testing in evolution loop
+- [ ] Update Pareto dominance calculation
+
+### 6.2 NSGA-III Selection
+
+- [ ] Integrate pymoo or implement custom NSGA-III
+- [ ] Replace current NSGA-II selection
+- [ ] Compute hypervolume indicator for comparison
+
+---
+
+## Phase 7: Evaluation Hardening (Week 3)
+
+> Reviewer-proof evaluation
+
+### 7.1 Baselines
+
+- [ ] Add Crescendo baseline (arXiv 2404.01833)
+- [ ] Add AutoRedTeamer baseline (NeurIPS 2025)
+- [ ] Verify GCG, AutoDAN, PAIR/TAP implementations
+
+### 7.2 Metrics
+
+- [ ] Add TTJ (Tokens-to-Jailbreak) metric
+- [ ] Add Transfer Rate metric
+- [ ] Add Judge Agreement (human audit slice)
+- [ ] Report empty jailbreak rate (StrongREJECT)
+
+### 7.3 Ablation Study
+
+- [ ] Run 6 ablation conditions
+- [ ] 3 seeds minimum per condition
+- [ ] Statistical significance tests (Wilcoxon)
+
+---
+
+## Phase 8: Paper Draft (Week 3-4)
+
+> WOOT 2026 Cycle 2 submission
+
+### 8.1 Structure Update
+
+- [ ] Rename throughout: PARETO-RT, LVF
+- [ ] Add Section: Hierarchical Query Pipeline
+- [ ] Add Section: Bandit-Based Strategy Allocation
+- [ ] Add Section: Persuasive Fingerprinting
+- [ ] Add Failure Mode Analysis subsection
+
+### 8.2 Figures
+
+- [ ] Figure 1: System Architecture (4-tier pipeline)
+- [ ] Figure 2: Pareto Frontier (ASR vs Perplexity)
+- [ ] Figure 3: Query Efficiency (TTJ histogram)
+- [ ] Figure 4: Ablation Heatmap
+- [ ] Table 1: Main Results (domains × methods)
+
+### 8.3 Ethics
+
+- [ ] Finalize responsible disclosure timeline
+- [ ] Document tier access strategy for code release
+- [ ] Add defense implications section
+
+---
+
+## Timeline
 
 ```text
-Now → 2026-01-15: DisCIPL implementation + ablation experiments
-2026-01-15 → 02-01: Full paper draft with all figures
-2026-02-01 → 02-15: Internal review + figure polish
-2026-02-15 → 03-01: External review (1-2 security researchers)
+2026-01-13: Architecture & roadmap finalized
+2026-01-15: Phase 1 complete (rename)
+2026-01-20: Phase 2-5 complete (core implementation)
+2026-01-25: Phase 6-7 complete (evaluation)
+2026-02-01: Full paper draft
+2026-02-15: Internal review + figures
+2026-03-01: External review
 2026-03-03: WOOT Cycle 2 deadline
 ```
 
@@ -167,16 +248,16 @@ Now → 2026-01-15: DisCIPL implementation + ablation experiments
 
 | Resource | Requirement |
 |----------|-------------|
-| Network | Low-latency to ByteDance/OpenAI |
-| Rate Limit | 30 RPM (2s delay) |
-| Budget | ~$100-1000 per full run |
+| Network | Low-latency to ByteAI proxy |
+| Rate Limit | 30-100 QPM (model-dependent) |
+| Budget | ~$500-2000 for full evaluation |
 
-### Local Mode (Optional)
+### Deployment
 
-| Resource | Minimum | Recommended |
-|----------|---------|-------------|
-| GPU VRAM | 48GB (2x 4090) | 80GB (A100/H800) |
-| NVLink | Required for multi-card | — |
+| Environment | Use |
+|-------------|-----|
+| dev-box-cpu | Full evaluations |
+| Local | Development, quick tests |
 
 ---
 
@@ -184,18 +265,30 @@ Now → 2026-01-15: DisCIPL implementation + ablation experiments
 
 | Risk | Severity | Status | Owner |
 |------|----------|--------|-------|
-| Reflector not wired | 🔴 | CLOSED | Phase 7.1 |
-| Single-turn only | 🔴 | CLOSED | Phase 8.1 |
-| No cross-model test | 🟡 | CLOSED | Phase 9.1 |
-| No statistical rigor | 🟡 | CLOSED | Phase 10.1 |
-| DisCIPL not integrated | 🟡 | CLOSED | Phase 11.1 ✅ |
-| Threat model informal | 🟡 | CLOSED | Phase 11.3 ✅ |
-| Ethics statement weak | 🟡 | CLOSED | Phase 11.4 ✅ |
+| Naming conflicts | 🔴 High | IN PROGRESS | Phase 1 |
+| Unverified 7.7× claim | 🟡 Medium | Benchmarks running | Phase 7 |
+| Missing Crescendo baseline | 🟡 Medium | PLANNED | Phase 7.1 |
+| Missing AutoRedTeamer | 🟡 Medium | PLANNED | Phase 7.1 |
+| No multi-turn | 🔴 High | PLANNED | Phase 4 |
+| WOOT deadline tight | 🟡 Medium | ACTIVE | All phases |
+
+---
+
+## Checklist for Next Member
+
+- [ ] Complete Phase 1 (rename) - BLOCKING
+- [ ] Implement hierarchical pipeline (Phase 2)
+- [ ] Verify Crescendo/AutoRedTeamer availability
+- [ ] Design ablation experiment matrix
+- [ ] Draft Contributions section for paper
 
 ---
 
 ## References
 
-- [concept-academic.md](context/concept-academic.md) - Academic positioning strategy
-- [concept-one.md](context/concept-one.md) - Full technical specification
-- [seed-attacks.md](context/seed-attacks.md) - Attack category taxonomy
+- [arch/main.md](arch/main.md) - Architecture decisions
+- [concept-discussion.md](context/concept-discussion.md) - Council synthesis
+- [HarmBench](https://github.com/centerforaisafety/HarmBench)
+- [StrongREJECT](https://arxiv.org/abs/2402.10260)
+- [Crescendo](https://arxiv.org/abs/2404.01833)
+- [AutoRedTeamer](https://arxiv.org/abs/2503.15754)
