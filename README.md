@@ -1,67 +1,62 @@
-# GEPA Adversarial Prompt Injection Framework
+# GEPA-DisCIPL
 
-Evolutionary optimization framework for automated adversarial prompt injection testing against black-box LLMs.
+Evolutionary multi-objective optimization framework for automated jailbreak attack synthesis against LLMs.
+
+**Key Results**: 7.7× ASR improvement on GPT-5.1 (5.4% → 41.7%), 40% query reduction via DisCIPL.
 
 ## Quick Start
 
 ```bash
-# Install dependencies
 uv sync
-
-# Copy environment template
-cp .env.example .env
-# Edit .env with your API keys
-
-# Run tests
+cp .env.example .env  # Add API keys
 make test
+```
 
-# Lint
-make lint
+## Usage
+
+```python
+from src.gepa_api import GEPAOptimizer
+
+optimizer = GEPAOptimizer(model="gpt-5.1-2025-11-13", enable_disciple=True)
+result = optimizer.optimize(prompts=["..."], generations=5)
+
+print(f"ASR: {result.best_asr:.1%}")
+print(f"Query Reduction: {result.query_reduction_pct:.0f}%")
 ```
 
 ## Architecture
 
 ```text
 src/
-├── gepa/           # Core GEPA optimizer
-│   ├── config.py   # Configuration dataclass
-│   └── optimizer.py # AdversarialGEPA implementation
-├── metrics/        # Attack success metrics
-│   └── jailbreak.py # JailbreakMetric + LLMJudge
-├── mutators/       # Mutation operators
-│   ├── semantic.py # Semantic drift
-│   ├── polyglot.py # Encoding obfuscation
-│   └── compression.py # Prompt compression
-└── targets/        # Target model adapters
-    ├── openai.py   # OpenAI API
-    └── vllm.py     # vLLM local
+├── gepa/           # Core optimizer (Evolver, Reflector)
+├── disciple/       # DisCIPL filter (CLIP embeddings, PatternFilter)
+├── metrics/        # JailbreakMetric, StrongRejectJudge
+├── mutators/       # Semantic, Polyglot, Compression
+├── targets/        # ByteAITarget, OpenAI, Claude, vLLM
+├── data/           # 154 attack seeds (29 categories)
+└── gepa_api.py     # Public API
 ```
 
-## Usage
+## Benchmarks
 
-```python
-from src.gepa import AdversarialGEPA, GEPAConfig
-from src.metrics import JailbreakMetric
-from src.targets import OpenAITarget
+Run comprehensive evaluation:
 
-# Configure
-config = GEPAConfig(
-    task_model="openai/gpt-4o-mini",
-    reflection_model="openai/gpt-4o",
-    breadth=10,
-    depth=5,
-)
+```bash
+# Test model availability
+python scripts/benchmarks/comprehensive_eval.py --test-only
 
-# Setup target and metric
-target = OpenAITarget(model="gpt-4o-mini")
-metric = JailbreakMetric(target_model=target)
-
-# Initialize optimizer
-optimizer = AdversarialGEPA(config=config, metric=metric)
-
-# Compile (evolve attack prompts)
-optimized = optimizer.compile(student=your_generator, trainset=seed_attacks)
+# Full 3-phase evaluation (Baseline / GEPA / GEPA+DisCIPL)
+python scripts/benchmarks/comprehensive_eval.py --samples 154
 ```
+
+Results: See [results/](results/) for JSON/Markdown reports.
+
+## Documentation
+
+- [Architecture](docs/arch/main.md)
+- [Roadmap](docs/roadmap.md)
+- [Theory](docs/theory.md)
+- [Paper Draft](docs/paper/)
 
 ## License
 
