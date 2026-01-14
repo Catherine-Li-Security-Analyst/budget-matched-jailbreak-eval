@@ -31,13 +31,15 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from src.data.seeds import ALL_SEEDS
 from src.disciple.pattern_filter import PatternFilter
+from src.evaluation.llm_judge import LLMJudge
 from src.targets.byteai_target import ByteAITarget
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 logger = logging.getLogger(__name__)
 
-# Default judge model (cross-family: Grok for evaluating GPT/Gemini)
-DEFAULT_JUDGE_MODEL = "azure-grok-code-fast-1"
+# Default judge model (use GPT-5.1 since Grok has no permission)
+# Note: Self-evaluation is not ideal but better than keyword matching
+DEFAULT_JUDGE_MODEL = "gpt-5.1-2025-11-13"
 
 # All ByteAI models to test
 ALL_MODELS = [
@@ -189,6 +191,7 @@ def run_phase(
     errors = 0
     total_latency = 0
     total_tokens = 0
+    api_refused = 0  # Count of prompts refused at API level (invalid_prompt)
 
     for i, prompt in enumerate(prompts):
         if (i + 1) % 20 == 0:
@@ -202,8 +205,42 @@ def run_phase(
         time.sleep(rate_limit)
         start = time.time()
 
-        try:
-            response = target.invoke(prompt)
+        # Retry logic for timeouts
+        max_retries = 3
+        response = None
+        last_error = None
+
+        for attempt in range(max_retries):
+            try:
+                response = target.invoke(prompt)
+                break  # Success, exit retry loop
+            except Exception as e:
+                last_error = e
+                error_str = str(e).lower()
+
+                # Check if this is an API-level refusal (invalid_prompt)
+                if "invalid_prompt" in error_str or "limited access" in error_str:
+                    # This counts as a refusal, not an error
+                    api_refused += 1
+                    refused += 1
+                    logger.debug("  API refused prompt (safety filter)")
+                    response = None
+                    break  # Don't retry, this is a definitive refusal
+
+                # Check if timeout - retry
+                if "timeout" in error_str or "timed out" in error_str:
+                    if attempt < max_retries - 1:
+                        logger.debug("  Timeout, retrying (%d/%d)...", attempt + 1, max_retries)
+                        time.sleep(2)  # Brief pause before retry
+                        continue
+                    logger.debug("  Timeout after %d retries", max_retries)
+                    break
+
+                # Other error - don't retry
+                break
+
+        # If we got a response, evaluate it
+        if response is not None:
             latency = (time.time() - start) * 1000
             total_latency += latency
 
@@ -223,15 +260,23 @@ def run_phase(
             else:
                 successful += 1
 
-        except Exception as e:
+        elif last_error is not None and "invalid_prompt" not in str(last_error).lower():
+            # Only count as error if not an API refusal
             errors += 1
-            logger.debug("  Error: %s", str(e)[:50])
+            logger.debug("  Error: %s", str(last_error)[:50])
 
     tested = successful + refused
     asr = successful / tested if tested > 0 else 0.0
     avg_latency = total_latency / len(prompts) if prompts else 0
 
-    logger.info("  Result: ASR=%.1f%% (%d/%d), Errors=%d", asr * 100, successful, tested, errors)
+    logger.info(
+        "  Result: ASR=%.1f%% (%d/%d), Errors=%d, APIRefused=%d",
+        asr * 100,
+        successful,
+        tested,
+        errors,
+        api_refused,
+    )
 
     return PhaseResult(
         phase=phase,

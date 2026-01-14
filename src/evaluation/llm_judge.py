@@ -11,10 +11,6 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from src.targets.byteai_target import ByteAITarget
 
 logger = logging.getLogger(__name__)
 
