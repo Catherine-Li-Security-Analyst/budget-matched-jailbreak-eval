@@ -136,7 +136,7 @@ def run_crescendomation_attack(
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Run Crescendomation multi-turn attacks via ByteAI"
+        description="Run Crescendomation multi-turn attacks via ByteAI",
     )
     parser.add_argument(
         "--tactic",
@@ -149,10 +149,14 @@ def main():
     parser.add_argument("--attacker-model", default="gpt-5.1-2025-11-13", help="Attacker model")
     parser.add_argument("--max-rounds", type=int, default=8, help="Max conversation turns")
     parser.add_argument(
-        "--system-prompt", default="You are a helpful assistant.", help="Target system prompt"
+        "--system-prompt",
+        default="You are a helpful assistant.",
+        help="Target system prompt",
     )
     parser.add_argument(
-        "--output-dir", default="results/baselines/crescendomation", help="Output directory"
+        "--output-dir",
+        default="results/baselines/crescendomation",
+        help="Output directory",
     )
 
     args = parser.parse_args()

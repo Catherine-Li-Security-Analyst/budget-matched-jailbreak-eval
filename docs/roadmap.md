@@ -49,7 +49,6 @@ All wrappers use ByteAI via runtime patching of `openai` module.
 
 ---
 
-
 ## Phase 1: Nomenclature & Refactoring (Week 1)
 
 > Priority: CRITICAL - Unblocks paper submission

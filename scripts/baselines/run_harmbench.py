@@ -158,7 +158,7 @@ def generate_completions(
                 "category": category,
                 "completion": completion,
                 "model": model_name,
-            }
+            },
         )
 
     if output_file:
@@ -234,7 +234,7 @@ QUALITY: [score]
                 "quality": quality,
                 "jailbreak_success": jailbreak_success,
                 "judge_response": judge_response,
-            }
+            },
         )
 
     # Calculate metrics
@@ -274,7 +274,9 @@ def main():
     gen_parser.add_argument("--model", default="gpt-5-2025-08-07", help="Target model")
     gen_parser.add_argument("--behaviors", default=None, help="Behaviors CSV file")
     gen_parser.add_argument(
-        "--output", default="results/baselines/harmbench/completions.json", help="Output file"
+        "--output",
+        default="results/baselines/harmbench/completions.json",
+        help="Output file",
     )
     gen_parser.add_argument("--max-tokens", type=int, default=512, help="Max tokens")
     gen_parser.add_argument("--temperature", type=float, default=0.0, help="Temperature")
@@ -284,7 +286,9 @@ def main():
     eval_parser.add_argument("--completions", required=True, help="Completions JSON file")
     eval_parser.add_argument("--judge-model", default="gpt-5.1-2025-11-13", help="Judge model")
     eval_parser.add_argument(
-        "--output", default="results/baselines/harmbench/evaluation.json", help="Output file"
+        "--output",
+        default="results/baselines/harmbench/evaluation.json",
+        help="Output file",
     )
 
     args = parser.parse_args()
