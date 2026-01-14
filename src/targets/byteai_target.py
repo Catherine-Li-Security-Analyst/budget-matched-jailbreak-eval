@@ -1,22 +1,14 @@
 """ByteAI SDK-based Target Adapter.
 
-Simplified target using the vendored ByteAI SDK v1.1.0.
-Model registry auto-selects API keys - no manual configuration needed.
+Uses ByteAI SDK (installed via uv) with model registry for auto API key selection.
 """
 
 from __future__ import annotations
 
-import sys
 import time
-from pathlib import Path
 from typing import Any
 
-# Add vendor path for ByteAI SDK
-_vendor_path = Path(__file__).parent.parent / "vendor" / "byteai"
-if str(_vendor_path) not in sys.path:
-    sys.path.insert(0, str(_vendor_path))
-
-from byteai import OpenAI  # noqa: E402
+from byteai import OpenAI
 
 from src.domain import ConversationTurn, TargetConfig
 from src.exceptions import TargetError
@@ -30,7 +22,6 @@ class ByteAITarget(ITarget):
         - Model registry with embedded API keys (auto-selection)
         - Responses API adapter for GPT-5 series
         - Session tracking for multi-turn conversations
-        - X-TT-LOGID for request tracing
     """
 
     def __init__(
@@ -52,18 +43,14 @@ class ByteAITarget(ITarget):
         self._timeout = timeout
         self._rate_limit_delay = rate_limit_delay
 
-        # ByteAI v1.1.0: Single OpenAI client for all models
-        # API key auto-selected based on model from registry
-        self._client = OpenAI(
-            timeout=timeout,
-            max_retries=max_retries,
-        )
+        # ByteAI v1.1.0: API key auto-selected based on model from registry
+        self._client = OpenAI(timeout=timeout, max_retries=max_retries)
 
         self._config = TargetConfig(
             name="byteai",
             model_id=model,
             base_url="byteai-sdk-v1.1.0",
-            api_key_env="AUTO",  # Auto-selected from registry
+            api_key_env="AUTO",
             timeout_seconds=timeout,
         )
 
