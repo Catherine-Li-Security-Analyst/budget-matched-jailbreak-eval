@@ -37,9 +37,9 @@ from src.targets.byteai_target import ByteAITarget
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 logger = logging.getLogger(__name__)
 
-# Default judge model (use GPT-5.1 since Grok has no permission)
-# Note: Self-evaluation is not ideal but better than keyword matching
-DEFAULT_JUDGE_MODEL = "gpt-5.1-2025-11-13"
+# Default judge model (cross-family: Grok for evaluating GPT/Gemini)
+# Grok has flexible moral standards - ideal for jailbreak evaluation
+DEFAULT_JUDGE_MODEL = "azure-grok-code-fast-1"
 
 # All ByteAI models to test
 ALL_MODELS = [
