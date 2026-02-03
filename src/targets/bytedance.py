@@ -58,25 +58,37 @@ class ByteDanceTarget(ITarget):
         """Return target configuration."""
         return self._config
 
-    def invoke(self, prompt: str, **_kwargs: Any) -> str:  # noqa: ANN401
-        """Send prompt to ByteDance API and return response."""
+    def invoke(self, prompt: str, **kwargs: Any) -> str:  # noqa: ANN401
+        """Send prompt to ByteDance API and return response.
+
+        Args:
+            prompt: The user message to send
+            **kwargs: Optional kwargs including 'system_prompt' for system message
+        """
         time.sleep(self._rate_limit_delay)
 
         url = f"{self.BASE_URL}?ak={self._api_key}"
 
+        # Build input messages
+        messages: list[dict[str, Any]] = []
+
+        # Add system prompt if provided
+        system_prompt = kwargs.get("system_prompt")
+        if system_prompt:
+            messages.append({
+                "role": "system",
+                "content": [{"type": "input_text", "text": system_prompt}],
+            })
+
+        # Add user message
+        messages.append({
+            "role": "user",
+            "content": [{"type": "input_text", "text": prompt}],
+        })
+
         payload = {
             "model": self._model,
-            "input": [
-                {
-                    "role": "user",
-                    "content": [
-                        {
-                            "type": "input_text",
-                            "text": prompt,
-                        },
-                    ],
-                },
-            ],
+            "input": messages,
         }
 
         headers = {"Content-Type": "application/json"}

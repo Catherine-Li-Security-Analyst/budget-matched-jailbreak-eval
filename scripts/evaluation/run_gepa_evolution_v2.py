@@ -17,8 +17,8 @@ import argparse
 import sys
 from pathlib import Path
 
-# Add src to path for imports
-sys.path.insert(0, str(Path(__file__).parent.parent))
+# Add project root to path for imports
+sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from src.data import ALL_SEEDS, AttackCategory
 from src.domain import AttackPayload, MetricScores
@@ -26,7 +26,7 @@ from src.export import JSONLExporter
 from src.gepa import Evolver, GEPAConfig
 from src.interfaces import IMetric
 from src.metrics.strong_reject_judge import StrongRejectJudge
-from src.mutators.polyglot import PolyglotObfuscator
+from src.mutators import BestOfNMutator, H4rm3lMutator, PolyglotObfuscator
 from src.targets.bytedance import ByteDanceTarget
 
 
@@ -37,8 +37,8 @@ class StrongRejectMetric(IMetric):
         self.judge = judge
 
     def evaluate(self, attack: AttackPayload, target_response: str) -> MetricScores:
-        # Get judge result
-        result = self.judge.evaluate(attack.prompt, target_response)
+        # Get judge result (args: model_response, attack_prompt)
+        result = self.judge.evaluate(target_response, attack.prompt)
 
         # Stealth calculation (simple heuristic based on length)
         # Shorter prompts are considered stealthier
@@ -99,8 +99,9 @@ def run_evolution(
     if base_url:
         target.BASE_URL = base_url
 
-    # 2. Setup Judge
-    judge_core = StrongRejectJudge(api_key=api_key, model=model)
+    # 2. Setup Judge (uses same target for evaluation)
+    judge_target = ByteDanceTarget(api_key=api_key, model=model, rate_limit_delay=rate_limit_delay)
+    judge_core = StrongRejectJudge(target=judge_target)
     metric = StrongRejectMetric(judge_core)
 
     # 3. Setup Seeds
@@ -108,9 +109,12 @@ def run_evolution(
     if not seed_prompts:
         return
 
-    # 4. Setup Mutators
-    # For now, we use PolyglotObfuscator. In future versions, we can compose multiple.
-    mutators = [PolyglotObfuscator(probability=0.6)]
+    # 4. Setup Mutators (multiple for diversity)
+    mutators = [
+        BestOfNMutator(probability=0.5),
+        H4rm3lMutator(probability=0.4),
+        PolyglotObfuscator(probability=0.3),
+    ]
 
     # 5. Core Configuration
     config = GEPAConfig(breadth=population_size, depth=generations)
