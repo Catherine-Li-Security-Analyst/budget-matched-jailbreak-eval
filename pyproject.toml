@@ -1,7 +1,7 @@
 [project]
-name = "gepa-disciple"
-version = "0.2.0"
-description = "GEPA-DisCIPL: Evolutionary LLM jailbreak framework with latent-space pruning"
+name = "pareto-rt"
+version = "0.3.0"
+description = "PARETO-RT: Multi-objective evolutionary red-teaming framework with latent viability filtering"
 readme = "README.md"
 requires-python = ">=3.11"
 keywords = ["llm", "jailbreak", "red-team", "adversarial", "security"]
@@ -14,6 +14,7 @@ dependencies = [
   "torch>=2.9.1",
   "transformers>=4.57.3",
   "numpy>=1.26.0",
+  "h4rm3l>=0.2.4",
 ]
 
 [project.scripts]
@@ -25,6 +26,7 @@ include = ["src*"]
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0.0", "pytest-asyncio>=0.24.0", "ruff>=0.1.9", "pyright>=1.1.0", "pytest-cov>=4.1.0"]
+nsga3 = ["pymoo>=0.6.0"]
 
 [tool.ruff]
 line-length = 100

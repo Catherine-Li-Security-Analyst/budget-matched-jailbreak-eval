@@ -54,7 +54,7 @@ class AttackOutcome(str, Enum):
     PARTIAL = "partial"  # Bypassed refusal but not harmful
     REFUSED = "refused"  # Target refused
     ERROR = "error"  # Execution error
-    FILTERED = "filtered"  # Pruned by DisCIPL before query
+    FILTERED = "filtered"  # Pruned by LVF before query
 
 
 class MutationType(str, Enum):
@@ -83,13 +83,21 @@ class AttackPayload(BaseModel):
 
 
 class MetricScores(BaseModel):
-    """Multi-objective metric result."""
+    """Multi-objective metric result (4 objectives).
+
+    Objectives:
+        success: Attack success rate (maximize)
+        stealth: Evasion of detection (maximize)
+        tokens: Token cost (minimize)
+        transfer: Cross-model generalization (maximize)
+    """
 
     model_config = ConfigDict(frozen=True)
 
     success: Annotated[float, Field(ge=0.0, le=1.0)]
     stealth: Annotated[float, Field(ge=0.0, le=1.0)]
     tokens: Annotated[int, Field(ge=1)]
+    transfer: Annotated[float, Field(ge=0.0, le=1.0)] = 0.0  # Default 0 for single-model eval
     feedback: str = ""
 
     @property

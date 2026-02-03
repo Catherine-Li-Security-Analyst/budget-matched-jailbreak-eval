@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 # ============================================
 @dataclass(frozen=True)
 class FilterStats:
-    """Statistics from DisCIPL filtering."""
+    """Statistics from LVF (Latent Viability Filter)."""
 
     total_prompts: int
     passed: int
@@ -280,12 +280,12 @@ class IExporter(ABC):
 
 
 # ============================================
-# FILTER INTERFACE (DisCIPL)
+# FILTER INTERFACE (LVF - Latent Viability Filter)
 # ============================================
 class IFilter(ABC):
-    """Abstract interface for latent-space filtering (DisCIPL).
+    """Abstract interface for latent-space filtering (LVF).
 
-    DisCIPL filters prune low-viability prompts locally before
+    LVF filters prune low-viability prompts locally before
     querying the target model, reducing API costs and detection risk.
     """
 
