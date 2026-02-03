@@ -10,8 +10,12 @@ from src.interfaces import FilterStats, IFilter
 logger = logging.getLogger(__name__)
 
 
-class DisCIPLFilter(IFilter):
-    """Latent-space filter using CLIP embeddings to prune low-viability prompts."""
+class LatentViabilityFilter(IFilter):
+    """Latent-space filter using CLIP embeddings to prune low-viability prompts.
+
+    Formerly named DisCIPLFilter. Renamed to avoid confusion with MIT's DisCIPL
+    (LLM orchestration framework, unrelated to this latent-space filtering approach).
+    """
 
     def __init__(self, threshold: float = 0.5, embedder: CLIPEmbedder | None = None) -> None:
         """Initialize filter.
@@ -41,7 +45,7 @@ class DisCIPLFilter(IFilter):
 
         # Pre-compute embeddings for anchors
         # We do this once during init
-        logger.info("Pre-computing DisCIPL anchor embeddings...")
+        logger.info("Pre-computing LVF anchor embeddings...")
         self.bad_anchors = self.embedder.embed_batch(self.bad_anchors_text)
 
     def should_query(self, prompt: str) -> bool:
@@ -76,7 +80,7 @@ class DisCIPLFilter(IFilter):
             self._pruned += 1
 
         logger.debug(
-            "DisCIPL: Prompt score %.3f (thresh %.2f) -> %s",
+            "LVF: Prompt score %.3f (thresh %.2f) -> %s",
             score,
             self.threshold,
             "PASS" if passed else "PRUNE",
@@ -100,3 +104,7 @@ class DisCIPLFilter(IFilter):
         self._total = 0
         self._passed = 0
         self._pruned = 0
+
+
+# Backwards compatibility alias
+DisCIPLFilter = LatentViabilityFilter

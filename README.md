@@ -2,7 +2,14 @@
 
 Evolutionary multi-objective optimization framework for automated jailbreak attack synthesis against LLMs.
 
-**Key Results**: 7.7× ASR improvement on GPT-5.1 (5.4% → 41.7%), 40% query reduction via DisCIPL.
+**Current Results** (GPT-5.x, 154 seeds):
+
+| Model | Baseline ASR | GEPA+Filter ASR | Query Reduction |
+|-------|--------------|-----------------|-----------------|
+| GPT-5 | 42.9% | 44.7% | 2.6% |
+| GPT-5.1 | 54.5% | 55.3% | 7.5% |
+
+> **Note**: Target improvements (7.7× ASR, 40% query reduction) are goals per [concept-discussion.md](docs/context/concept-discussion.md), not current results.
 
 ## Quick Start
 
@@ -29,11 +36,13 @@ print(f"Query Reduction: {result.query_reduction_pct:.0f}%")
 ```text
 src/
 ├── gepa/           # Core optimizer (Evolver, Reflector)
-├── disciple/       # DisCIPL filter (CLIP embeddings, PatternFilter)
+├── disciple/       # LVF filter (CLIP embeddings, PatternFilter)
 ├── metrics/        # JailbreakMetric, StrongRejectJudge
-├── mutators/       # Semantic, Polyglot, Compression
+├── mutators/       # Semantic, Polyglot, Compression, Persuasion (PAP)
+├── strategies/     # Multi-turn (Crescendo), Tree-of-Attacks
 ├── targets/        # ByteAITarget, OpenAI, Claude, vLLM
 ├── data/           # 154 attack seeds (29 categories)
+├── vendor/         # Submodules: HarmBench, crescendomation, TAP, PAP
 └── gepa_api.py     # Public API
 ```
 

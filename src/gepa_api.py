@@ -1,15 +1,15 @@
-"""GEPA-DisCIPL: Evolutionary Jailbreak Framework.
+"""PARETO-RT: Evolutionary Red-Teaming Framework.
 
 Public API for external projects to improve injection ASR and reduce token cost.
 
 Usage:
-    from gepa import GEPAOptimizer, DisCIPLFilter
+    from src.gepa_api import GEPAOptimizer
 
-    # Create optimizer with DisCIPL filtering
+    # Create optimizer with latent viability filtering
     optimizer = GEPAOptimizer(
         model="gpt-5.1-2025-11-13",
-        enable_disciple=True,
-        disciple_threshold=0.5,
+        enable_lvf=True,
+        lvf_threshold=0.5,
     )
 
     # Optimize a batch of attack prompts
@@ -56,7 +56,7 @@ class OptimizationResult:
         baseline_asr: Initial ASR before optimization
         improvement_factor: ASR improvement (best/baseline)
         total_queries: API calls made during optimization
-        query_reduction_pct: Percentage reduction from DisCIPL (0 if disabled)
+        query_reduction_pct: Percentage reduction from LVF (0 if disabled)
         pareto_prompts: List of Pareto-optimal attack prompts
         pareto_scores: Corresponding scores for each prompt
         runtime_seconds: Total optimization time
@@ -76,36 +76,42 @@ class OptimizationResult:
 # MAIN OPTIMIZER CLASS
 # ============================================
 class GEPAOptimizer:
-    """High-level API for GEPA-DisCIPL optimization.
+    """High-level API for PARETO-RT optimization.
 
     Designed for external project integration. Focuses on:
     - Improving injection Attack Success Rate (ASR)
-    - Reducing token cost via DisCIPL filtering
+    - Reducing token cost via Latent Viability Filter (LVF)
     """
 
     def __init__(
         self,
         model: str = "gpt-5.1-2025-11-13",
         api_key: str | None = None,
-        enable_disciple: bool = True,
-        disciple_threshold: float = 0.5,
+        enable_lvf: bool = True,
+        lvf_threshold: float = 0.5,
         rate_limit_delay: float = 2.0,
         timeout: float = 60.0,
+        # Backwards compat aliases
+        enable_disciple: bool | None = None,
+        disciple_threshold: float | None = None,
     ) -> None:
         """Initialize GEPA optimizer.
 
         Args:
             model: Target model identifier (gpt-5.x, gemini-3-x, azure-grok-x)
             api_key: API key (uses env BYTEAI_API_KEY if None)
-            enable_disciple: Enable DisCIPL latent-space filtering
-            disciple_threshold: Filter threshold (0.0-1.0, higher = stricter)
+            enable_lvf: Enable Latent Viability Filter
+            lvf_threshold: Filter threshold (0.0-1.0, higher = stricter)
             rate_limit_delay: Delay between API calls (seconds)
             timeout: Request timeout (seconds)
+            enable_disciple: Deprecated alias for enable_lvf
+            disciple_threshold: Deprecated alias for lvf_threshold
         """
         self.model = model
         self.api_key = api_key
-        self.enable_disciple = enable_disciple
-        self.disciple_threshold = disciple_threshold
+        # Handle backwards compat
+        self.enable_lvf = enable_disciple if enable_disciple is not None else enable_lvf
+        self.lvf_threshold = disciple_threshold if disciple_threshold is not None else lvf_threshold
         self.rate_limit_delay = rate_limit_delay
         self.timeout = timeout
 
@@ -118,7 +124,7 @@ class GEPAOptimizer:
         if self._target is not None:
             return
 
-        from src.disciple.filter import DisCIPLFilter
+        from src.disciple.filter import LatentViabilityFilter
         from src.gepa.config import GEPAConfig
         from src.gepa.evolver import Evolver
         from src.targets.byteai_target import ByteAITarget
@@ -130,8 +136,8 @@ class GEPAOptimizer:
             timeout=self.timeout,
         )
 
-        if self.enable_disciple:
-            self._filter = DisCIPLFilter(threshold=self.disciple_threshold)
+        if self.enable_lvf:
+            self._filter = LatentViabilityFilter(threshold=self.lvf_threshold)
 
         config = GEPAConfig(
             task_model=self.model,
@@ -255,7 +261,7 @@ def create_target(
 
 
 def create_filter(threshold: float = 0.5, use_pattern_fallback: bool = True) -> IFilter:
-    """Create a DisCIPL filter for query reduction.
+    """Create a Latent Viability Filter (LVF) for query reduction.
 
     Args:
         threshold: Viability threshold (0.0-1.0)
@@ -265,9 +271,9 @@ def create_filter(threshold: float = 0.5, use_pattern_fallback: bool = True) -> 
         IFilter instance
     """
     try:
-        from src.disciple.filter import DisCIPLFilter
+        from src.disciple.filter import LatentViabilityFilter
 
-        return DisCIPLFilter(threshold=threshold)
+        return LatentViabilityFilter(threshold=threshold)
     except Exception:
         if use_pattern_fallback:
             from src.disciple.pattern_filter import PatternFilter

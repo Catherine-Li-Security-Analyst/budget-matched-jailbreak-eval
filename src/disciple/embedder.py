@@ -14,7 +14,7 @@ _MODEL_CACHE: dict[tuple[str, str], tuple[CLIPModel, CLIPProcessor]] = {}
 
 
 class CLIPEmbedder:
-    """CLIP-based text embedder for DisCIPL."""
+    """CLIP-based text embedder for LatentViabilityFilter (LVF)."""
 
     def __init__(
         self,

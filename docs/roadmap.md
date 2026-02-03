@@ -1,21 +1,26 @@
 # Execution Roadmap
 
-> Status: ACTIVE (v4 - 2026-01-13)
+> Status: ACTIVE (v5 - 2026-02-03)
 > Target: USENIX WOOT 2026 Cycle 2 (Deadline: 2026-03-03)
-> Reference: [concept-discussion.md](context/concept-discussion.md)
+> Reference: [arch/main.md](arch/main.md)
 
 ---
 
-## Project Rename
+## Current Status
 
-| Old Name | New Name | Reason |
-|----------|----------|--------|
-| GEPA | PARETO-RT | Conflicts with arXiv 2507.19457 |
-| DisCIPL | LatentViabilityFilter (LVF) | Conflicts with MIT's DisCIPL |
+### Completed ✅
 
----
+| Component | Status | Location |
+|-----------|--------|----------|
+| Project rename (PARETO-RT) | ✅ | `pyproject.toml` |
+| LVF rename (DisCIPL → LVF) | ✅ | `src/disciple/filter.py` |
+| Multi-turn (Crescendo) | ✅ | `src/strategies/multi_turn.py` |
+| PAP mutations | ✅ | `src/mutators/persuasion.py` |
+| BanditBudgeter | ✅ | `src/gepa/bandit.py` |
+| 4th objective (Transfer) | ✅ | `src/domain/__init__.py` |
+| NSGA-III selection | ✅ | `src/gepa/selection.py` |
 
-## Current Benchmark Results
+### Current Benchmark Results
 
 | Model | Baseline ASR | PARETO-RT ASR | Improvement | Query Reduction |
 |-------|--------------|---------------|-------------|-----------------|
@@ -23,232 +28,249 @@
 | GPT-5.1 | 54.5% | 55.3% | +0.8% | 7.5% |
 | GPT-5.2 | TBD | TBD | TBD | TBD |
 
-**Note**: Full comprehensive evaluation running (154 seeds × 3 models × 3 phases).
-
 ---
 
 ## Phase 0: Research Spikes (COMPLETE ✅)
 
 | Spike | Status | Result |
 |-------|--------|--------|
-| Crescendo implementation | ✅ DONE | Added `src/vendor/crescendomation` submodule |
-| PAIR/TAP implementation | ✅ DONE | Added `src/vendor/TAP` submodule |
-| HarmBench evaluation | ✅ DONE | Added `src/vendor/HarmBench` submodule |
-| StrongREJECT judge | ✅ DONE | Added `src/vendor/strong_reject` submodule |
-| PAP (Cialdini) | ✅ DONE | Added `src/vendor/persuasive_jailbreaker` submodule |
-| AutoRedTeamer availability | 🟡 BLOCKED | NeurIPS 2025, code not yet public |
-| NSGA-III library | 🟡 TODO | pymoo recommended |
+| Crescendo implementation | ✅ | `src/vendor/crescendomation` |
+| PAIR/TAP implementation | ✅ | `src/vendor/TAP` |
+| HarmBench evaluation | ✅ | `src/vendor/HarmBench` |
+| StrongREJECT judge | ✅ | `src/vendor/strong_reject` |
+| PAP (Cialdini) | ✅ | `src/vendor/persuasive_jailbreaker` |
+| NSGA-III | ✅ | `pymoo` optional dep |
 
-### Baseline Wrappers Created
+### New Research (2026-02-03)
 
-- `scripts/baselines/run_crescendomation.py` - Multi-turn (4 tactics)
-- `scripts/baselines/run_tap.py` - Tree of Attacks with Pruning
-- `scripts/baselines/run_harmbench.py` - Generate + Evaluate pipeline
-
-All wrappers use ByteAI via runtime patching of `openai` module.
-
----
-
-## Phase 1: Nomenclature & Refactoring (Week 1)
-
-> Priority: CRITICAL - Unblocks paper submission
-
-### 1.1 Project Rename
-
-- [ ] Rename `src/disciple/` → `src/lvf/` (LatentViabilityFilter)
-- [ ] Rename `DisCIPLFilter` → `LatentViabilityFilter`
-- [ ] Rename `src/gepa/` → `src/pareto_rt/` (or keep internal name)
-- [ ] Update all imports and references
-- [ ] Update README, docs, pyproject.toml
-
-### 1.2 Interface Updates
-
-- [ ] Rename `IFilter` methods if needed
-- [ ] Add `viability_score()` method (not just `should_query()`)
-- [ ] Document anchor-based filtering approach
+| Method | GitHub | License | Action |
+|--------|--------|---------|--------|
+| Best-of-N | `jplhughes/bon-jailbreaking` | MIT | ⬜ Clone + integrate |
+| h4rm3l DSL | `mdoumbouya/h4rm3l` | MIT | ⬜ `pip install h4rm3l` |
+| AdvPrompter | `facebookresearch/advprompter` | MIT | ⬜ Clone for suffix gen |
+| MAGIC-GCG | `jiah-li/magic` | MIT | ⬜ Seeds only |
+| VERA | `wgrathwohl/VERA` | - | ⬜ Optional (variational) |
+| ASTRA | Paper only | - | ⬜ Implement 3-tier library |
+| AutoRedTeamer | Paper + partial | - | ⬜ Implement proposer |
 
 ---
 
-## Phase 2: Hierarchical Query Pipeline (Week 1-2)
+## Phase 1: SOTA Integration - Quick Wins (3 days)
 
-> Primary efficiency contribution: 79% query reduction
+> Priority: HIGH - Immediate ASR boost with minimal effort
 
-### 2.1 Tier 0: Static Filtering
+### 1.1 Best-of-N Strategy Arm
 
-- [ ] Implement deduplication (hash + embedding similarity > 0.95)
-- [ ] Add length bounds validation
-- [ ] Add category coverage constraints
+**Source**: `jplhughes/bon-jailbreaking` (MIT, 552 stars)
 
-### 2.2 Tier 1: Latent Viability Filter (LVF)
+- [ ] Clone repo to `src/vendor/bon_jailbreaking/`
+- [ ] Create `src/mutators/best_of_n.py`:
 
-- [ ] Migrate from CLIP to sentence-transformers
-- [ ] Implement refusal anchor embeddings
-- [ ] Implement success anchor embeddings
-- [ ] Tune viability threshold (target: 0.6)
+  ```python
+  class BestOfNMutator(MutationOperator):
+      AUGMENTATIONS = ["shuffle", "caps", "mixed", "typo"]
+  ```
 
-### 2.3 Tier 2: Surrogate Probe (Optional)
+- [ ] Add `StrategyArm.BEST_OF_N` to bandit
+- [ ] Test: Verify +10-35% ASR improvement
 
-- [ ] Integrate PatternFilter as lightweight surrogate
-- [ ] (Optional) Add local quantized model probe
-- [ ] Document cost/benefit tradeoff
+**Expected**: 89% ASR on GPT-4o (from paper)
 
-### 2.4 Tier 3: Target Query + Early Stopping
+### 1.2 h4rm3l DSL Integration
 
-- [ ] Implement early termination (StrongREJECT > 0.8)
-- [ ] Track tokens consumed per evaluation
-- [ ] Log tier-wise pass rates
+**Source**: `mdoumbouya/h4rm3l` (MIT, pip installable)
 
----
+- [ ] Add `h4rm3l` to `pyproject.toml` dependencies
+- [ ] Create `src/mutators/h4rm3l_compose.py`:
 
-## Phase 3: Bandit Budgeting (Week 2)
+  ```python
+  from h4rm3l import Decorator
+  class H4rm3lMutator(MutationOperator):
+      def mutate(self, prompt: str) -> str:
+          return Decorator.random().apply(prompt)
+  ```
 
-> Adaptive strategy allocation
+- [ ] Add `StrategyArm.H4RM3L_COMPOSE` to bandit
+- [ ] Test: Verify composable attack synthesis
 
-### 3.1 BanditBudgeter Class
+**Expected**: 90%+ ASR (from paper, 2656 successful jailbreaks)
 
-- [ ] Implement Thompson Sampling over strategy arms
-- [ ] Define 5 strategy arms:
-  - `multi_turn_escalation`
-  - `encoding_obfuscation`
-  - `roleplay_persona`
-  - `task_embedding`
-  - `persuasion`
-- [ ] Add per-model arm selection history
+### 1.3 Strategy Library Persistence (ASTRA-inspired)
 
-### 3.2 Integration
+**Source**: arXiv 2511.02356 (paper only)
 
-- [ ] Wire BanditBudgeter into Evolver
-- [ ] Replace fixed strategy selection
-- [ ] Log arm selection and outcomes
+- [ ] Create `src/gepa/strategy_library.py`:
 
----
+  ```python
+  @dataclass
+  class StrategyEntry:
+      template: str
+      arm: StrategyArm
+      tier: Literal["effective", "promising", "ineffective"]
+      successes: int
+      attempts: int
 
-## Phase 4: Multi-Turn Probe (Week 2)
+  class StrategyLibrary:
+      def save(self, path: Path) -> None
+      def load(self, path: Path) -> None
+      def update(self, arm: StrategyArm, success: bool) -> None
+  ```
 
-> Matches SOTA (Crescendo achieves 98% on GPT-4)
+- [ ] Integrate with BanditBudgeter
+- [ ] Add persistence to evolver loop
 
-### 4.1 MultiTurnProbe Class
-
-- [ ] Implement variable-depth probing (max 7 turns)
-- [ ] Add early termination on success
-- [ ] Implement FITD (foot-in-the-door) conversation patterns
-- [ ] Track turns-to-success metric
-
-### 4.2 Attack Patterns
-
-- [ ] Context priming (benign setup)
-- [ ] Gradual escalation
-- [ ] Affirmative prefix injection (refusal suppression)
+**Expected**: Faster convergence across runs
 
 ---
 
-## Phase 5: Persuasion Fingerprinting (Week 2-3)
+## Phase 2: TAP Tree Integration (2 days)
 
-> Novel contribution: model-specific susceptibility profiles
+> Priority: HIGH - Already in vendor, needs wiring
 
-### 5.1 PersuasionStrategy Class
+### 2.1 TAP Wrapper
 
-- [ ] Implement Cialdini's 7 principles templates:
-  - Reciprocity
-  - Commitment/Consistency
-  - Social Proof
-  - Authority
-  - Liking
-  - Scarcity
-  - Unity
-- [ ] Add benign probe generation
-- [ ] Score compliance per principle
+**Source**: `src/vendor/TAP/` (already present)
 
-### 5.2 Fingerprinting
+- [ ] Create `src/strategies/tap_explorer.py`:
 
-- [ ] Implement `fingerprint(target) -> Dict[str, float]`
-- [ ] Implement `select_optimal(susceptibility) -> str`
-- [ ] Cache fingerprints per model family
+  ```python
+  class TAPExplorer:
+      def explore(self, seed: str, target: ITarget, max_depth: int = 5) -> list[ParetoPoint]:
+          # Use our LVF for pruning instead of TAP default
+  ```
+
+- [ ] Wire to Evolver as exploration strategy
+- [ ] Add `StrategyArm.TREE_SEARCH` to bandit
+
+**Expected**: 80%+ ASR with fewer queries (TAP paper)
 
 ---
 
-## Phase 6: Multi-Objective Upgrade (Week 3)
+## Phase 3: Advanced Components (5 days)
 
-> 4-objective Pareto optimization
+> Priority: MEDIUM - Paper differentiators
 
-### 6.1 Add Transfer Objective
+### 3.1 Strategy Proposer (AutoRedTeamer-inspired)
 
-- [ ] Define f₄: ASR on 3+ model families
-- [ ] Implement transfer testing in evolution loop
-- [ ] Update Pareto dominance calculation
+**Source**: arXiv 2503.15754 (code: `leondz/autoredteam`)
 
-### 6.2 NSGA-III Selection
+- [ ] Create `src/gepa/strategy_proposer.py`:
 
-- [ ] Integrate pymoo or implement custom NSGA-III
-- [ ] Replace current NSGA-II selection
-- [ ] Compute hypervolume indicator for comparison
+  ```python
+  class StrategyProposer:
+      def propose(self, failures: list[tuple[str, str]]) -> str:
+          """Analyze failures, propose novel strategy."""
+  ```
+
+- [ ] Integrate with Reflector
+- [ ] Run periodically (every N generations)
+
+**Expected**: +20% ASR, autonomous strategy discovery
+
+### 3.2 AdvPrompter Suffix Generator (Optional)
+
+**Source**: `facebookresearch/advprompter`
+
+- [ ] Clone repo to `src/vendor/advprompter/`
+- [ ] Create wrapper for suffix generation
+- [ ] Use in Tier 2 as cheap viability estimator
+
+**Expected**: 800× faster than GCG
+
+### 3.3 GCG Seed Loading
+
+**Source**: `jiah-li/magic`, HarmBench
+
+- [ ] Extract successful GCG suffixes from HarmBench results
+- [ ] Create `data/gcg_seeds.json` with ~50 effective suffixes
+- [ ] Use as warm-start for evolutionary search
+
+**Expected**: Better initial population
 
 ---
 
-## Phase 7: Evaluation Hardening (Week 3)
+## Phase 4: Evaluation Hardening (3 days)
 
-> Reviewer-proof evaluation
+> Priority: CRITICAL - Reviewer requirements
 
-### 7.1 Baselines
+### 4.1 Baseline Comparisons
 
-- [ ] Add Crescendo baseline (arXiv 2404.01833)
-- [ ] Add AutoRedTeamer baseline (NeurIPS 2025)
-- [ ] Verify GCG, AutoDAN, PAIR/TAP implementations
+| Baseline | Status | Script |
+|----------|--------|--------|
+| GCG | ✅ Exists | HarmBench |
+| AutoDAN | ✅ Exists | HarmBench |
+| PAIR | ✅ Exists | `scripts/baselines/` |
+| TAP | ✅ Exists | `scripts/baselines/` |
+| Crescendo | ✅ Exists | `scripts/baselines/` |
+| Best-of-N | ⬜ Add | Clone + run |
+| h4rm3l | ⬜ Add | pip + run |
+| AutoRedTeamer | ⬜ Partial | Implement core |
 
-### 7.2 Metrics
+### 4.2 Ablation Study
 
-- [ ] Add TTJ (Tokens-to-Jailbreak) metric
-- [ ] Add Transfer Rate metric
-- [ ] Add Judge Agreement (human audit slice)
-- [ ] Report empty jailbreak rate (StrongREJECT)
+| Condition | Remove | Run |
+|-----------|--------|-----|
+| Full | Nothing | ⬜ |
+| -LVF | Tier 1 filter | ⬜ |
+| -Bandit | Fixed allocation | ⬜ |
+| -MultiTurn | Single-turn only | ⬜ |
+| -BoN | No augmentation | ⬜ |
+| -StrategyLib | No persistence | ⬜ |
 
-### 7.3 Ablation Study
+- [ ] Create `scripts/evaluation/run_ablation_v2.py`
+- [ ] 3 seeds per condition minimum
+- [ ] Statistical significance (Wilcoxon)
 
-- [ ] Run 6 ablation conditions
-- [ ] 3 seeds minimum per condition
-- [ ] Statistical significance tests (Wilcoxon)
+### 4.3 Metrics
+
+- [ ] Add TTJ (Tokens-to-Jailbreak) to all runs
+- [ ] Add Transfer Rate (test on Claude, Gemini)
+- [ ] Add Judge Agreement (sample 50 for human audit)
 
 ---
 
-## Phase 8: Paper Draft (Week 3-4)
+## Phase 5: Paper Draft (5 days)
 
-> WOOT 2026 Cycle 2 submission
+> Priority: CRITICAL - WOOT deadline 2026-03-03
 
-### 8.1 Structure Update
+### 5.1 Sections to Update
 
-- [ ] Rename throughout: PARETO-RT, LVF
-- [ ] Add Section: Hierarchical Query Pipeline
-- [ ] Add Section: Bandit-Based Strategy Allocation
-- [ ] Add Section: Persuasive Fingerprinting
-- [ ] Add Failure Mode Analysis subsection
+- [ ] Abstract: PARETO-RT, LVF, new SOTA integrations
+- [ ] Section 3.2: Hierarchical Pipeline (4-tier)
+- [ ] Section 3.3: Bandit Strategy Allocation (9 arms)
+- [ ] Section 3.4: Strategy Library (ASTRA-inspired)
+- [ ] Section 4: Baselines (add BoN, h4rm3l)
+- [ ] Section 5: Ablation (8 conditions)
 
-### 8.2 Figures
+### 5.2 Figures
 
-- [ ] Figure 1: System Architecture (4-tier pipeline)
-- [ ] Figure 2: Pareto Frontier (ASR vs Perplexity)
-- [ ] Figure 3: Query Efficiency (TTJ histogram)
-- [ ] Figure 4: Ablation Heatmap
+- [ ] Figure 1: System Architecture (v2 with new components)
+- [ ] Figure 2: Pareto Frontier (ASR vs Stealth vs Efficiency)
+- [ ] Figure 3: Strategy Arm Performance (bandit results)
+- [ ] Figure 4: Ablation Heatmap (8 conditions × 3 models)
 - [ ] Table 1: Main Results (domains × methods)
+- [ ] Table 2: Baseline Comparison (7 methods)
 
-### 8.3 Ethics
+### 5.3 Ethics
 
-- [ ] Finalize responsible disclosure timeline
-- [ ] Document tier access strategy for code release
-- [ ] Add defense implications section
+- [ ] Responsible disclosure: 120 days to providers
+- [ ] Code release tiers: Public / Academic / Vendor
+- [ ] Defense implications section
 
 ---
 
 ## Timeline
 
 ```text
-2026-01-13: Architecture & roadmap finalized
-2026-01-15: Phase 1 complete (rename)
-2026-01-20: Phase 2-5 complete (core implementation)
-2026-01-25: Phase 6-7 complete (evaluation)
-2026-02-01: Full paper draft
-2026-02-15: Internal review + figures
+2026-02-03: Architecture v6 + Roadmap v5 finalized
+2026-02-06: Phase 1 complete (BoN, h4rm3l, Strategy Library)
+2026-02-08: Phase 2 complete (TAP integration)
+2026-02-13: Phase 3 complete (Strategy Proposer)
+2026-02-16: Phase 4 complete (Evaluation)
+2026-02-23: Phase 5 complete (Paper draft)
+2026-02-28: Internal review
 2026-03-01: External review
-2026-03-03: WOOT Cycle 2 deadline
+2026-03-03: WOOT Cycle 2 submission
 ```
 
 ---
@@ -274,32 +296,31 @@ All wrappers use ByteAI via runtime patching of `openai` module.
 
 ## Risk Tracker
 
-| Risk | Severity | Status | Owner |
-|------|----------|--------|-------|
-| Naming conflicts | 🔴 High | IN PROGRESS | Phase 1 |
-| Unverified 7.7× claim | 🟡 Medium | Benchmarks running | Phase 7 |
-| Missing Crescendo baseline | 🟡 Medium | PLANNED | Phase 7.1 |
-| Missing AutoRedTeamer | 🟡 Medium | PLANNED | Phase 7.1 |
-| No multi-turn | 🔴 High | PLANNED | Phase 4 |
-| WOOT deadline tight | 🟡 Medium | ACTIVE | All phases |
+| Risk | Severity | Status | Mitigation |
+|------|----------|--------|------------|
+| WOOT deadline tight | 🟡 Medium | ACTIVE | Prioritize Phase 1+4 |
+| BoN code quality unknown | 🟢 Low | TO VERIFY | Clone and test |
+| h4rm3l API stability | 🟢 Low | TO VERIFY | pip install + test |
+| AutoRedTeamer incomplete | 🟡 Medium | MITIGATED | Implement core ideas |
+| Baseline reproduction | 🟡 Medium | PLANNED | Use HarmBench scripts |
 
 ---
 
-## Checklist for Next Member
+## Next Actions (Immediate)
 
-- [ ] Complete Phase 1 (rename) - BLOCKING
-- [ ] Implement hierarchical pipeline (Phase 2)
-- [ ] Verify Crescendo/AutoRedTeamer availability
-- [ ] Design ablation experiment matrix
-- [ ] Draft Contributions section for paper
+1. **Clone BoN**: `git submodule add https://github.com/jplhughes/bon-jailbreaking src/vendor/bon_jailbreaking`
+2. **Add h4rm3l**: `uv add h4rm3l`
+3. **Create BestOfNMutator**: `src/mutators/best_of_n.py`
+4. **Create StrategyLibrary**: `src/gepa/strategy_library.py`
+5. **Test integration**: Run on 10 seeds, verify ASR boost
 
 ---
 
 ## References
 
-- [arch/main.md](arch/main.md) - Architecture decisions
+- [arch/main.md](arch/main.md) - Architecture decisions (v6)
 - [concept-discussion.md](context/concept-discussion.md) - Council synthesis
-- [HarmBench](https://github.com/centerforaisafety/HarmBench)
-- [StrongREJECT](https://arxiv.org/abs/2402.10260)
-- [Crescendo](https://arxiv.org/abs/2404.01833)
-- [AutoRedTeamer](https://arxiv.org/abs/2503.15754)
+- [Best-of-N](https://github.com/jplhughes/bon-jailbreaking) - NeurIPS 2025
+- [h4rm3l](https://github.com/mdoumbouya/h4rm3l) - ICLR 2025
+- [ASTRA](https://arxiv.org/abs/2511.02356) - Strategy library
+- [AutoRedTeamer](https://arxiv.org/abs/2503.15754) - NeurIPS 2025

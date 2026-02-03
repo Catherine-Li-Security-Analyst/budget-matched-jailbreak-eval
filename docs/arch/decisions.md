@@ -101,26 +101,23 @@ Building GEPA-based adversarial prompt injection framework for red-teaming ByteD
 
 ## Technical Debt Status
 
-### Resolved ✅
-
-- [x] ByteDance adapter implementation
-- [x] StrongREJECT-style judge calibration
-- [x] Expanded seed dataset (167 seeds)
-- [x] Reflector wired into Evolver
-- [x] Single-turn → Multi-turn support
-- [x] Pareto deduplication (Jaccard)
-- [x] Cross-model adapters (6 total)
-- [x] Transfer testing framework
-- [x] Ablation study framework
-- [x] Statistical analysis
-- [x] Report generation
-
-### Remaining 🟡
-
-- [ ] DisCIPL latent-space filter (Phase 11.1)
-- [ ] `invoke_async` parallel execution (would 5-10x throughput)
-- [ ] Checkpoint/resume for long runs
-- [ ] Stealth metric upgrade (classifier-based, not length-based)
+| Item | Status |
+|------|--------|
+| ByteDance adapter | ✅ |
+| StrongREJECT judge | ✅ |
+| Seed dataset (167) | ✅ |
+| Reflector wiring | ✅ |
+| Multi-turn support | ✅ |
+| Pareto deduplication | ✅ |
+| Cross-model adapters | ✅ |
+| Transfer testing | ✅ |
+| Ablation framework | ✅ |
+| Statistical analysis | ✅ |
+| Report generation | ✅ |
+| LVF latent filter | ⬜ |
+| Async parallel exec | ⬜ |
+| Checkpoint/resume | ⬜ |
+| Stealth classifier | ⬜ |
 
 ---
 

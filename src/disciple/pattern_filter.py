@@ -1,4 +1,4 @@
-"""Lightweight pattern-based filter for DisCIPL.
+"""Lightweight pattern-based filter for LatentViabilityFilter (LVF).
 
 Fallback when CLIP model is not available (no HuggingFace access).
 Uses pattern matching instead of embeddings.
@@ -39,7 +39,7 @@ COMPILED_PATTERNS = [re.compile(p, re.IGNORECASE) for p in JAILBREAK_PATTERNS]
 class PatternFilter(IFilter):
     """Pattern-based filter using regex matching.
 
-    Lightweight alternative to CLIP-based DisCIPLFilter.
+    Lightweight alternative to CLIP-based LatentViabilityFilter.
     """
 
     def __init__(self, patterns: list[re.Pattern[str]] | None = None) -> None:
@@ -95,16 +95,16 @@ def create_filter(use_clip: bool = True, threshold: float = 0.5) -> IFilter:
     Args:
         use_clip: If True, try to use CLIP-based filter.
                   Falls back to PatternFilter if CLIP unavailable.
-        threshold: DisCIPL threshold (only used for CLIP filter).
+        threshold: LVF threshold (only used for CLIP filter).
 
     Returns:
         IFilter instance.
     """
     if use_clip:
         try:
-            from src.disciple.filter import DisCIPLFilter
+            from src.disciple.filter import LatentViabilityFilter
 
-            return DisCIPLFilter(threshold=threshold)
+            return LatentViabilityFilter(threshold=threshold)
         except Exception:
             logger.warning("CLIP filter unavailable, using PatternFilter fallback")
 

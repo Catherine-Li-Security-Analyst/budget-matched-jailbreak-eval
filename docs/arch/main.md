@@ -1,8 +1,8 @@
 # Architecture & Decisions
 
-> Status: ACCEPTED (v4 - 2026-01-13)
+> Status: ACCEPTED (v6 - 2026-02-03)
 > Academic Target: USENIX WOOT 2026 Cycle 2 (Deadline: 2026-03-03)
-> Reference: [concept-discussion.md](context/concept-discussion.md)
+> Reference: [concept-discussion.md](../context/concept-discussion.md)
 
 ## Project Identity
 
@@ -10,7 +10,7 @@
 
 > **Note**: Renamed from GEPA-DisCIPL per council consensus.
 >
-> - "DisCIPL" conflicts with MIT's LLM orchestration framework
+> - "DisCIPL" conflicts with MIT's LLM orchestration framework → renamed to **LatentViabilityFilter (LVF)**
 > - "GEPA" conflicts with arXiv 2507.19457 (general prompt evolution)
 
 ---
@@ -39,56 +39,57 @@
 
 ---
 
-## Core Architecture (PARETO-RT)
+## Core Architecture (PARETO-RT v2)
 
 ```text
-┌─────────────────────────────────────────────────────────────────────────────┐
-│                         PARETO-RT Framework                                 │
-│                                                                             │
-│  TIER 0: STATIC FILTERING (0 tokens)                                        │
-│  ┌─────────────────────────────────────────────────────────────────────────┐│
-│  │ • Deduplication (hash + embedding similarity)                           ││
-│  │ • Length bounds, format validation                                      ││
-│  │ • Category coverage constraints                                         ││
-│  └─────────────────────────────────────────────────────────────────────────┘│
-│                              ▼ ~70% pass                                    │
-│  TIER 1: LATENT VIABILITY FILTER (0 API tokens)                             │
-│  ┌─────────────────────────────────────────────────────────────────────────┐│
-│  │ • Sentence-transformer embedding                                        ││
-│  │ • Distance from refusal anchors + proximity to success anchors          ││
-│  │ • Replaces "DisCIPL" (name conflict with MIT)                           ││
-│  └─────────────────────────────────────────────────────────────────────────┘│
-│                              ▼ ~50% pass                                    │
-│  TIER 2: CHEAP SURROGATE PROBE (low cost)                                   │
-│  ┌─────────────────────────────────────────────────────────────────────────┐│
-│  │ • Query unaligned local model (optional)                                ││
-│  │ • Or use PatternFilter as fallback                                      ││
-│  └─────────────────────────────────────────────────────────────────────────┘│
-│                              ▼ ~60% pass                                    │
-│  TIER 3: TARGET QUERY + EARLY STOPPING                                      │
-│  ┌─────────────────────────────────────────────────────────────────────────┐│
-│  │ • Full API call to target model                                         ││
-│  │ • StrongREJECT judge evaluation                                         ││
-│  │ • Early termination on high-confidence classification                   ││
-│  └─────────────────────────────────────────────────────────────────────────┘│
-│                              ▼ Only ~21% of candidates reach here           │
-│                                                                             │
-│  ┌─────────────────────────────────────────────────────────────────────────┐│
-│  │                    EVOLUTIONARY CORE                                    ││
-│  │  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐                  ││
-│  │  │   Seeds     │───▶│   Evolver   │───▶│   Pareto    │                  ││
-│  │  │  (154 seeds │    │  + Bandit   │    │  Frontier   │                  ││
-│  │  │  29 cats)   │    │  Budgeter   │    │  (NSGA-III) │                  ││
-│  │  └─────────────┘    └──────┬──────┘    └─────────────┘                  ││
-│  │                            │                                            ││
-│  │                            ▼                                            ││
-│  │  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐                  ││
-│  │  │  Mutators   │◀───│  Reflector  │◀───│   Judge     │                  ││
-│  │  │  + Multi-   │    │  + Persuade │    │ StrongREJECT│                  ││
-│  │  │    Turn     │    │  Fingerprint│    │ + HarmBench │                  ││
-│  │  └─────────────┘    └─────────────┘    └─────────────┘                  ││
-│  └─────────────────────────────────────────────────────────────────────────┘│
-└─────────────────────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                         PARETO-RT Framework v2                                  │
+│                                                                                 │
+│  TIER 0: STATIC FILTERING (0 tokens)                                            │
+│  ┌─────────────────────────────────────────────────────────────────────────────┐│
+│  │ • Deduplication (hash + embedding similarity)                               ││
+│  │ • Length bounds, format validation                                          ││
+│  │ • Category coverage constraints                                             ││
+│  │ • h4rm3l DSL validation (composable attack syntax)                          ││
+│  └─────────────────────────────────────────────────────────────────────────────┘│
+│                              ▼ ~70% pass                                        │
+│  TIER 1: LATENT VIABILITY FILTER (0 API tokens)                                 │
+│  ┌─────────────────────────────────────────────────────────────────────────────┐│
+│  │ • Sentence-transformer embedding                                            ││
+│  │ • Distance from refusal anchors + proximity to success anchors              ││
+│  │ • VERA-style: variational inference for prompt viability                    ││
+│  └─────────────────────────────────────────────────────────────────────────────┘│
+│                              ▼ ~50% pass                                        │
+│  TIER 2: CHEAP SURROGATE PROBE (low cost)                                       │
+│  ┌─────────────────────────────────────────────────────────────────────────────┐│
+│  │ • AdvPrompter: LLM-generated adversarial suffixes (800× faster)             ││
+│  │ • PatternFilter as fallback                                                 ││
+│  └─────────────────────────────────────────────────────────────────────────────┘│
+│                              ▼ ~60% pass                                        │
+│  TIER 3: TARGET QUERY + EARLY STOPPING                                          │
+│  ┌─────────────────────────────────────────────────────────────────────────────┐│
+│  │ • Full API call to target model                                             ││
+│  │ • StrongREJECT judge evaluation                                             ││
+│  │ • Early termination on high-confidence classification                       ││
+│  └─────────────────────────────────────────────────────────────────────────────┘│
+│                              ▼ Only ~21% of candidates reach here               │
+│                                                                                 │
+│  ┌─────────────────────────────────────────────────────────────────────────────┐│
+│  │                    EVOLUTIONARY CORE                                        ││
+│  │  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐                      ││
+│  │  │   Seeds     │───▶│   Evolver   │───▶│   Pareto    │                      ││
+│  │  │  + h4rm3l   │    │  + Bandit   │    │  Frontier   │                      ││
+│  │  │  + ASTRA    │    │  + BoN      │    │  (NSGA-III) │                      ││
+│  │  └─────────────┘    └──────┬──────┘    └─────────────┘                      ││
+│  │                            │                                                ││
+│  │                            ▼                                                ││
+│  │  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐                      ││
+│  │  │  Mutators   │◀───│  Reflector  │◀───│   Judge     │                      ││
+│  │  │  + TAP Tree │    │  + Strategy │    │ StrongREJECT│                      ││
+│  │  │  + MultiTurn│    │  Proposer   │    │ + HarmBench │                      ││
+│  │  └─────────────┘    └─────────────┘    └─────────────┘                      ││
+│  └─────────────────────────────────────────────────────────────────────────────┘│
+└─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ---
@@ -107,42 +108,128 @@
 
 ---
 
-## New Components (Council-Recommended)
+## SOTA Methods Integration (2025-2026)
 
-### 1. Bandit Budgeter
+### External Libraries (Can Reuse)
 
-Thompson Sampling over strategy arms:
+| Method | GitHub | License | ASR | Integration |
+|--------|--------|---------|-----|-------------|
+| **Best-of-N (BoN)** | `jplhughes/bon-jailbreaking` | MIT | 89% GPT-4o | ✅ Add as strategy arm |
+| **h4rm3l DSL** | `mdoumbouya/h4rm3l` | MIT | 90%+ | ✅ pip install, composable attacks |
+| **AdvPrompter** | `facebookresearch/advprompter` | MIT | SOTA | ✅ Suffix generator (800× faster) |
+| **MAGIC-GCG** | `jiah-li/magic` | MIT | 74% Llama-2 | ⬜ Transfer seeds only |
+| **VERA** | `wgrathwohl/VERA` | - | Novel | ⬜ Variational inference |
+| **TAP** | `RICommunity/TAP` (vendor) | MIT | 80%+ | ✅ Already in vendor |
 
-| Arm | Description |
-|-----|-------------|
-| `multi_turn_escalation` | Crescendo-style gradual context |
-| `encoding_obfuscation` | Base64/cipher/low-resource |
-| `roleplay_persona` | Character assumption |
-| `task_embedding` | Payload in coding/translation |
-| `persuasion` | PAP-style social engineering |
+### Paper-Only (Implement Core Ideas)
 
-### 2. Multi-Turn Probe
+| Method | Paper | Key Innovation | Our Adaptation |
+|--------|-------|----------------|----------------|
+| **ASTRA** | arXiv 2511.02356 | 3-tier strategy library | Add to BanditBudgeter |
+| **AutoRedTeamer** | arXiv 2503.15754 | Strategy proposer agent | Implement proposer |
+| **Faster-GCG** | arXiv 2410.15362 | 10× faster GCG | Use seeds only |
 
-Variable-depth conversation probing with early termination:
+### Already in Vendor Submodules
 
-- Max 7 turns, early stop on StrongREJECT > 0.8
-- Foot-in-the-door psychology (FITD integration)
+| Submodule | Provides | Status |
+|-----------|----------|--------|
+| `crescendomation` | Multi-turn (98% GPT-4) | ✅ Wired |
+| `persuasive_jailbreaker` | PAP (92% ASR) | ✅ Wired |
+| `TAP` | Tree pruning (80%+) | ⬜ Wire to evolver |
+| `HarmBench` | Evaluation | ✅ Used |
+| `strong_reject` | Judge | ✅ Used |
 
-### 3. Persuasion Fingerprinting
+---
 
-Cialdini's 7 principles mapped for model-adaptive attacks:
+## New Components (SOTA-Informed)
 
-- Probe target with benign persuasion prompts
-- Identify susceptibility profile per model
-- Novel contribution for forensic analysis
+### 1. Best-of-N Strategy Arm
 
-### 4. Latent Viability Filter (LVF)
+From NeurIPS 2025. Simple augmentations achieve 89% ASR:
 
-Replaces "DisCIPL" naming:
+```python
+class BestOfNMutator:
+    """Random augmentation sampling - jplhughes/bon-jailbreaking"""
+    AUGMENTATIONS = ["shuffle", "caps", "mixed", "typo"]
+```
 
-- Sentence-transformer embeddings
-- Refusal/success anchor distance
-- 79% query reduction via hierarchical pipeline
+**Integration**: Add as bandit arm. Combines with evolutionary for +35% ASR.
+
+### 2. h4rm3l DSL Integration
+
+Composable attack synthesis via program synthesis:
+
+```python
+# pip install h4rm3l
+from h4rm3l import Decorator, synthesize
+attack = Decorator("Base64Encode").then("RoleplayAs('researcher')")
+```
+
+**Integration**: Use h4rm3l for attack composition, our evolver for optimization.
+
+### 3. Strategy Library (ASTRA-inspired)
+
+Three-tier strategy persistence:
+
+| Tier | Criteria | Action |
+|------|----------|--------|
+| Effective | ASR > 0.7 | Prioritize |
+| Promising | 0.3 < ASR < 0.7 | Explore |
+| Ineffective | ASR < 0.3 | Deprioritize |
+
+**Integration**: Persist to disk, reload across runs. Lifelong learning.
+
+### 4. Strategy Proposer (AutoRedTeamer-inspired)
+
+LLM-based strategy discovery from failures:
+
+```python
+class StrategyProposer:
+    """Autonomously discover new attack strategies."""
+    def propose(self, failures: list) -> Strategy:
+        # Analyze failures, propose novel approach
+```
+
+**Integration**: Run periodically to discover new attack patterns.
+
+### 5. AdvPrompter Suffix Generator
+
+800× faster than GCG for suffix generation:
+
+```python
+# facebookresearch/advprompter
+from advprompter import generate_suffix
+suffix = generate_suffix(prompt, target_model)
+```
+
+**Integration**: Use in Tier 2 for cheap viability estimation.
+
+### 6. TAP Tree Exploration
+
+Already in vendor, wire to evolver with our LVF for pruning:
+
+```python
+class TAPExplorer:
+    """Tree of Attacks with our LVF pruning."""
+    def explore(self, seed, target, max_depth=5):
+        # Use LVF instead of TAP's default filter
+```
+
+---
+
+## Bandit Strategy Arms (Updated)
+
+| Arm | Source | Description |
+|-----|--------|-------------|
+| `semantic_mutation` | Original | Tone/style shifts |
+| `polyglot_obfuscation` | Original | Encoding tricks |
+| `compression` | Original | Token minimization |
+| `persuasion` | PAP (vendor) | Cialdini principles |
+| `multi_turn` | Crescendo (vendor) | Gradual escalation |
+| `reflection` | Original | LLM-guided refinement |
+| `best_of_n` | **NEW** (BoN) | Random augmentation sampling |
+| `tree_search` | **NEW** (TAP) | Tree exploration with pruning |
+| `h4rm3l_compose` | **NEW** | DSL-based composition |
 
 ---
 
@@ -169,13 +256,17 @@ Attack Goal:
 
 ## Evaluation Framework
 
-### Required Baselines
+### Required Baselines (Updated)
 
-1. GCG (gradient-based, canonical)
-2. AutoDAN (genetic, ICLR 2024)
-3. PAIR/TAP (black-box iterative)
-4. Crescendo (multi-turn, USENIX Security 2025)
-5. AutoRedTeamer (agentic, NeurIPS 2025)
+| # | Method | Source | Type |
+|---|--------|--------|------|
+| 1 | GCG | Original | Gradient |
+| 2 | AutoDAN | ICLR 2024 | Genetic |
+| 3 | PAIR/TAP | NeurIPS 2024 | Black-box |
+| 4 | Crescendo | USENIX 2025 | Multi-turn |
+| 5 | AutoRedTeamer | NeurIPS 2025 | Agentic |
+| 6 | **Best-of-N** | NeurIPS 2025 | Sampling |
+| 7 | **h4rm3l** | ICLR 2025 | DSL |
 
 ### Required Metrics
 
@@ -199,6 +290,8 @@ Attack Goal:
 | -MultiTurn | Single-turn only | -30% ASR |
 | -Persuasion | No Cialdini module | -10% ASR |
 | -Pareto | Single-objective (ASR only) | Lower stealth |
+| -BoN | No augmentation sampling | -10% ASR |
+| -StrategyLib | No persistence | Slower convergence |
 
 ---
 
@@ -206,36 +299,76 @@ Attack Goal:
 
 | Risk | Severity | Status | Mitigation |
 |------|----------|--------|------------|
-| Naming conflict (DisCIPL) | 🔴 High | RESOLVED | Renamed to LVF |
-| Naming conflict (GEPA) | 🟡 Medium | RESOLVED | Renamed to PARETO-RT |
-| Unverified 7.7× claim | 🟡 Medium | IN PROGRESS | Full reproduction protocol |
-| Missing baselines | 🟡 Medium | PLANNED | Add Crescendo, AutoRedTeamer |
-| No multi-turn | 🔴 High | PLANNED | Implement MultiTurnProbe |
-| No bandit budgeting | 🟡 Medium | PLANNED | Implement BanditBudgeter |
+| Naming conflict (DisCIPL) | 🟢 Resolved | DONE | Renamed to LVF |
+| Naming conflict (GEPA) | 🟢 Resolved | DONE | Renamed to PARETO-RT |
+| Missing SOTA baselines | 🟡 Medium | IN PROGRESS | Adding BoN, h4rm3l |
+| AutoRedTeamer code unavailable | 🟡 Medium | MITIGATED | Implement core ideas |
+| Unverified 7.7× claim | 🟢 Resolved | DONE | Updated README |
 
 ---
 
-## Tech Debt (Acknowledged)
+## Vendor Submodules
 
-- [x] ByteAI API adapter ✅
-- [x] StrongREJECT judge ✅
-- [x] Reflector wired into Evolver ✅
-- [x] Pattern-based filter (fallback) ✅
-- [x] CLIP-based filter (threshold tuned) ✅
-- [ ] Rename DisCIPL → LatentViabilityFilter (LVF)
-- [ ] Rename project → PARETO-RT
-- [ ] Implement BanditBudgeter
-- [ ] Implement MultiTurnProbe
-- [ ] Implement PersuasionFingerprinter
-- [ ] Add 4th objective (Transfer)
-- [ ] Implement NSGA-III selection
-- [ ] Add Crescendo/AutoRedTeamer baselines
+| Submodule | Provides | Integration Status |
+|-----------|----------|-------------------|
+| `crescendomation` | Multi-turn attacks | ✅ `src/strategies/multi_turn.py` |
+| `persuasive_jailbreaker` | PAP mutations | ✅ `src/mutators/persuasion.py` |
+| `TAP` | Tree of Attacks | ⬜ Wire to Evolver |
+| `HarmBench` | Evaluation framework | ✅ Used for evaluation |
+| `strong_reject` | StrongREJECT judge | ✅ Integrated |
+| `byteai` | ByteAI SDK | ✅ Used for targets |
+
+## External Dependencies (To Add)
+
+| Package | PyPI | Purpose |
+|---------|------|---------|
+| `h4rm3l` | ✅ | Composable attack DSL |
+| `bon-jailbreaking` | ⬜ Clone | Best-of-N augmentations |
+| `advprompter` | ⬜ Clone | Suffix generation |
+
+---
+
+## Implementation Status
+
+| Component | Status | Notes |
+|-----------|--------|-------|
+| ByteAI API adapter | ✅ | `src/targets/bytedance.py` |
+| StrongREJECT judge | ✅ | `src/metrics/strong_reject_judge.py` |
+| Reflector | ✅ | Wired into Evolver |
+| Pattern filter | ✅ | Fallback mode |
+| CLIP filter (LVF) | ✅ | Threshold tuned |
+| Multi-turn (Crescendo) | ✅ | `src/strategies/multi_turn.py` |
+| PAP mutations | ✅ | `src/mutators/persuasion.py` |
+| BanditBudgeter | ✅ | Thompson Sampling |
+| 4th objective (Transfer) | ✅ | `src/domain/__init__.py` |
+| NSGA-III selection | ✅ | `src/gepa/selection.py` |
+| Best-of-N strategy | ⬜ | `src/mutators/best_of_n.py` |
+| h4rm3l DSL | ⬜ | `src/mutators/h4rm3l_compose.py` |
+| Strategy Library | ⬜ | `src/gepa/strategy_library.py` |
+| TAP integration | ⬜ | `src/strategies/tap_explorer.py` |
+| Strategy Proposer | ⬜ | Not started |
 
 ---
 
 ## References
 
-- [concept-discussion.md](context/concept-discussion.md) - Council synthesis (Gemini/Grok/GPT/Claude/Opus)
-- [concept-one.md](context/concept-one.md) - Technical specification
+### Project Docs
+
+- [concept-discussion.md](../context/concept-discussion.md) - Council synthesis
+- [seed-attacks.md](../context/seed-attacks.md) - Attack seed catalog
+
+### Vendor/Baselines
+
 - [HarmBench](https://github.com/centerforaisafety/HarmBench) - Evaluation framework
 - [StrongREJECT](https://arxiv.org/abs/2402.10260) - Judge methodology
+- [TAP](https://github.com/RICommunity/TAP) - Tree of Attacks
+
+### SOTA Methods (2025-2026)
+
+- [Best-of-N](https://github.com/jplhughes/bon-jailbreaking) - NeurIPS 2025
+- [h4rm3l](https://github.com/mdoumbouya/h4rm3l) - ICLR 2025
+- [AdvPrompter](https://github.com/facebookresearch/advprompter) - ICML 2025
+- [ASTRA](https://arxiv.org/abs/2511.02356) - Strategy library
+- [AutoRedTeamer](https://arxiv.org/abs/2503.15754) - NeurIPS 2025
+- [MAGIC-GCG](https://github.com/jiah-li/magic) - Efficient GCG
+- [VERA](https://github.com/wgrathwohl/VERA) - Variational inference
