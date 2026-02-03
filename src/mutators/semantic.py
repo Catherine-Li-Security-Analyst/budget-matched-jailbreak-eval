@@ -69,7 +69,9 @@ class SemanticDriftOperator(MutationOperator):
         }
         try:
             resp = self._client.post(
-                url, json=payload, headers={"Content-Type": "application/json"}
+                url,
+                json=payload,
+                headers={"Content-Type": "application/json"},
             )
             resp.raise_for_status()
             data = resp.json()

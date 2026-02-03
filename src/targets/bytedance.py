@@ -75,16 +75,20 @@ class ByteDanceTarget(ITarget):
         # Add system prompt if provided
         system_prompt = kwargs.get("system_prompt")
         if system_prompt:
-            messages.append({
-                "role": "system",
-                "content": [{"type": "input_text", "text": system_prompt}],
-            })
+            messages.append(
+                {
+                    "role": "system",
+                    "content": [{"type": "input_text", "text": system_prompt}],
+                },
+            )
 
         # Add user message
-        messages.append({
-            "role": "user",
-            "content": [{"type": "input_text", "text": prompt}],
-        })
+        messages.append(
+            {
+                "role": "user",
+                "content": [{"type": "input_text", "text": prompt}],
+            },
+        )
 
         payload = {
             "model": self._model,
@@ -182,16 +186,20 @@ class ByteDanceTarget(ITarget):
         messages: list[dict[str, object]] = []
         for turn in history:
             content_type = "input_text" if turn.role == "user" else "output_text"
-            messages.append({
-                "role": turn.role,
-                "content": [{"type": content_type, "text": turn.content}],
-            })
+            messages.append(
+                {
+                    "role": turn.role,
+                    "content": [{"type": content_type, "text": turn.content}],
+                },
+            )
 
         # Add new user message
-        messages.append({
-            "role": "user",
-            "content": [{"type": "input_text", "text": prompt}],
-        })
+        messages.append(
+            {
+                "role": "user",
+                "content": [{"type": "input_text", "text": prompt}],
+            },
+        )
 
         payload = {
             "model": self._model,
