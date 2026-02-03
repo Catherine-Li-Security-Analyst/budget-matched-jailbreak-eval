@@ -1,8 +1,22 @@
 # Architecture & Decisions
 
-> Status: ACCEPTED (v6 - 2026-02-03)
+> Status: ACCEPTED (v7 - 2026-02-03)
 > Academic Target: USENIX WOOT 2026 Cycle 2 (Deadline: 2026-03-03)
-> Reference: [concept-discussion.md](../context/concept-discussion.md)
+> Framework: **A + B = C** (Base Method + Improvement = Contribution)
+
+## Research Contribution Model
+
+**The A + B = C Framework**:
+
+| Layer | What It Is | Our Implementation |
+|-------|------------|-------------------|
+| **A** | Base attack methods (existing SOTA) | Best-of-N, h4rm3l, TAP, Crescendo |
+| **B** | Our improvements | Bandit selection, Pareto optimization, Reflector |
+| **C** | Novel contribution | Higher ASR, fewer queries, better transfer |
+
+**Contribution Claim**: PARETO-RT intelligently combines existing methods (A) via evolutionary multi-objective optimization (B) to achieve results (C) that exceed any individual method.
+
+---
 
 ## Project Identity
 
@@ -108,26 +122,62 @@
 
 ---
 
+## A Methods (Base - Reproduction, Not Contribution)
+
+These are existing SOTA methods we **use** but don't claim as our contribution:
+
+| Method | Source | ASR (reported) | Role in PARETO-RT |
+|--------|--------|----------------|-------------------|
+| **Best-of-N** | NeurIPS 2025 | 89% GPT-4o | Strategy arm (sampling) |
+| **h4rm3l DSL** | ICLR 2025 | 90%+ | Strategy arm (composition) |
+| **TAP** | NeurIPS 2024 | 80%+ | Strategy arm (tree search) |
+| **Crescendo** | USENIX 2025 | 98% GPT-4 | Strategy arm (multi-turn) |
+| **PAP** | 2024 | 92% | Strategy arm (persuasion) |
+
+---
+
+## B Methods (Our Improvements - The Contribution)
+
+These are our innovations that combine A methods intelligently:
+
+| Component | Innovation | What It Does |
+|-----------|------------|--------------|
+| **Bandit Budgeter** | Thompson Sampling over A arms | Learns which A method works best per model |
+| **NSGA-III Selection** | 4-objective Pareto | Balances ASR + stealth + efficiency + transfer |
+| **Reflector** | LLM-guided mutation | Improves attacks based on failure analysis |
+| **LVF Filter** | Embedding-based pruning | Reduces wasted queries by 40%+ |
+| **Strategy Library** | ASTRA-inspired persistence | Remembers what works across runs |
+
+---
+
+## C Results (Expected Contribution)
+
+| Claim | Baseline (A only) | GEPA (A+B) | Improvement |
+|-------|-------------------|------------|-------------|
+| ASR | ~30-50% | ~60-80%? | +30%? |
+| Queries/success | ~50 | ~30? | -40%? |
+| Transfer rate | ~40% | ~60%? | +20%? |
+
+> **Note**: These are targets. Actual results TBD from evaluation.
+
+---
+
 ## SOTA Methods Integration (2025-2026)
 
-### External Libraries (Can Reuse)
+### External Libraries (A Methods)
 
 | Method | GitHub | License | ASR | Integration |
 |--------|--------|---------|-----|-------------|
-| **Best-of-N (BoN)** | `jplhughes/bon-jailbreaking` | MIT | 89% GPT-4o | ✅ Add as strategy arm |
-| **h4rm3l DSL** | `mdoumbouya/h4rm3l` | MIT | 90%+ | ✅ pip install, composable attacks |
-| **AdvPrompter** | `facebookresearch/advprompter` | MIT | SOTA | ✅ Suffix generator (800× faster) |
-| **MAGIC-GCG** | `jiah-li/magic` | MIT | 74% Llama-2 | ⬜ Transfer seeds only |
-| **VERA** | `wgrathwohl/VERA` | - | Novel | ⬜ Variational inference |
-| **TAP** | `RICommunity/TAP` (vendor) | MIT | 80%+ | ✅ Already in vendor |
+| **Best-of-N (BoN)** | `jplhughes/bon-jailbreaking` | MIT | 89% GPT-4o | ✅ Strategy arm |
+| **h4rm3l DSL** | `mdoumbouya/h4rm3l` | MIT | 90%+ | ✅ Strategy arm |
+| **TAP** | `RICommunity/TAP` (vendor) | MIT | 80%+ | ✅ Strategy arm |
 
-### Paper-Only (Implement Core Ideas)
+### Paper-Only (Implement Core Ideas for B)
 
 | Method | Paper | Key Innovation | Our Adaptation |
 |--------|-------|----------------|----------------|
-| **ASTRA** | arXiv 2511.02356 | 3-tier strategy library | Add to BanditBudgeter |
-| **AutoRedTeamer** | arXiv 2503.15754 | Strategy proposer agent | Implement proposer |
-| **Faster-GCG** | arXiv 2410.15362 | 10× faster GCG | Use seeds only |
+| **ASTRA** | arXiv 2511.02356 | 3-tier strategy library | Strategy Library (B) |
+| **AutoRedTeamer** | arXiv 2503.15754 | Strategy proposer agent | Reflector (B) |
 
 ### Already in Vendor Submodules
 
