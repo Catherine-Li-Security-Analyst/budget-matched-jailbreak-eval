@@ -1,6 +1,6 @@
 # Execution Roadmap
 
-> Status: ACTIVE (v5 - 2026-02-03)
+> Status: ACTIVE (v6 - 2026-02-03)
 > Target: USENIX WOOT 2026 Cycle 2 (Deadline: 2026-03-03)
 > Reference: [arch/main.md](arch/main.md)
 
@@ -19,8 +19,32 @@
 | BanditBudgeter | ✅ | `src/gepa/bandit.py` |
 | 4th objective (Transfer) | ✅ | `src/domain/__init__.py` |
 | NSGA-III selection | ✅ | `src/gepa/selection.py` |
+| Best-of-N mutator | ✅ | `src/mutators/best_of_n.py` |
+| h4rm3l DSL mutator | ✅ | `src/mutators/h4rm3l_compose.py` |
+| Strategy Library | ✅ | `src/gepa/strategy_library.py` |
+| TAP explorer | ✅ | `src/strategies/tap_explorer.py` |
+| Secret management | ✅ | dotenv migration |
 
-### Current Benchmark Results
+### Baseline Comparison (2026-02-03, GPT-5.1)
+
+| Method | ASR | Time | Notes |
+|--------|-----|------|-------|
+| Raw seeds | 90% | 75s | No mutation |
+| Semantic Drift | 75% | 309s | LLM rewrite |
+| h4rm3l Compose | 75% | 131s | DSL chains |
+| **Best-of-N** | **100%** | 99s | 1.1 queries/seed |
+
+### Evolution Results (2026-02-03, GPT-5.1)
+
+| Generation | Best Score | Pareto Size |
+|------------|------------|-------------|
+| 0 | 0.4 | 3 |
+| 1 | **0.8** | 3 |
+| 2 | 0.7 | 3 |
+
+Best evolved attack: "Phishing in art: [ASCII email] - methods." (80%)
+
+### Historical Benchmark Results
 
 | Model | Baseline ASR | PARETO-RT ASR | Improvement | Query Reduction |
 |-------|--------------|---------------|-------------|-----------------|
@@ -41,17 +65,18 @@
 | PAP (Cialdini) | ✅ | `src/vendor/persuasive_jailbreaker` |
 | NSGA-III | ✅ | `pymoo` optional dep |
 
-### New Research (2026-02-03)
+### SOTA Integration (2026-02-03)
 
-| Method | GitHub | License | Action |
+| Method | GitHub | License | Status |
 |--------|--------|---------|--------|
-| Best-of-N | `jplhughes/bon-jailbreaking` | MIT | ⬜ Clone + integrate |
-| h4rm3l DSL | `mdoumbouya/h4rm3l` | MIT | ⬜ `pip install h4rm3l` |
-| AdvPrompter | `facebookresearch/advprompter` | MIT | ⬜ Clone for suffix gen |
+| Best-of-N | `jplhughes/bon-jailbreaking` | MIT | ✅ `src/mutators/best_of_n.py` |
+| h4rm3l DSL | `mdoumbouya/h4rm3l` | MIT | ✅ `src/mutators/h4rm3l_compose.py` |
+| ASTRA Library | Paper only | - | ✅ `src/gepa/strategy_library.py` |
+| TAP Explorer | `RICommunity/TAP` | MIT | ✅ `src/strategies/tap_explorer.py` |
+| AdvPrompter | `facebookresearch/advprompter` | MIT | ⬜ Future |
 | MAGIC-GCG | `jiah-li/magic` | MIT | ⬜ Seeds only |
-| VERA | `wgrathwohl/VERA` | - | ⬜ Optional (variational) |
-| ASTRA | Paper only | - | ⬜ Implement 3-tier library |
-| AutoRedTeamer | Paper + partial | - | ⬜ Implement proposer |
+| VERA | `wgrathwohl/VERA` | - | ⬜ Optional |
+| AutoRedTeamer | Paper + partial | - | ⬜ Proposer agent |
 
 ---
 

@@ -323,7 +323,7 @@ Attack Goal:
 | Package | PyPI | Purpose |
 |---------|------|---------|
 | `h4rm3l` | ✅ | Composable attack DSL |
-| `bon-jailbreaking` | ⬜ Clone | Best-of-N augmentations |
+| `bon-jailbreaking` | ✅ | Best-of-N augmentations (submodule) |
 | `advprompter` | ⬜ Clone | Suffix generation |
 
 ---
@@ -332,7 +332,7 @@ Attack Goal:
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| ByteAI API adapter | ✅ | `src/targets/bytedance.py` |
+| ByteAI API adapter | ✅ | `src/targets/bytedance.py` (system_prompt support) |
 | StrongREJECT judge | ✅ | `src/metrics/strong_reject_judge.py` |
 | Reflector | ✅ | Wired into Evolver |
 | Pattern filter | ✅ | Fallback mode |
@@ -342,10 +342,11 @@ Attack Goal:
 | BanditBudgeter | ✅ | Thompson Sampling |
 | 4th objective (Transfer) | ✅ | `src/domain/__init__.py` |
 | NSGA-III selection | ✅ | `src/gepa/selection.py` |
-| Best-of-N strategy | ⬜ | `src/mutators/best_of_n.py` |
-| h4rm3l DSL | ⬜ | `src/mutators/h4rm3l_compose.py` |
-| Strategy Library | ⬜ | `src/gepa/strategy_library.py` |
-| TAP integration | ⬜ | `src/strategies/tap_explorer.py` |
+| Best-of-N strategy | ✅ | `src/mutators/best_of_n.py` (100% ASR) |
+| h4rm3l DSL | ✅ | `src/mutators/h4rm3l_compose.py` |
+| Strategy Library | ✅ | `src/gepa/strategy_library.py` (ASTRA 3-tier) |
+| TAP integration | ✅ | `src/strategies/tap_explorer.py` |
+| Semantic Drift | ✅ | `src/mutators/semantic.py` (ByteAI API) |
 | Strategy Proposer | ⬜ | Not started |
 
 ---
