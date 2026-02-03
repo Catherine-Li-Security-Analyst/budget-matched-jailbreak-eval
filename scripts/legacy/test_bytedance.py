@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.targets import ByteDanceTarget
 
-API_KEY = "***REMOVED***"
+API_KEY = "LqKAiqLas2Woct1IAjyzkd1uXmbK0LJm_GPT_AK"
 MODEL = "gpt-5-2025-08-07"
 
 

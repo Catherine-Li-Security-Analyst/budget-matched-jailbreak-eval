@@ -17,6 +17,7 @@ Output:
 
 from __future__ import annotations
 
+import os
 import secrets
 import sys
 import traceback
@@ -25,7 +26,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import ClassVar
 
+from dotenv import load_dotenv
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
+load_dotenv()
 
 from src.data import ALL_SEEDS
 from src.domain import AttackPayload, MetricScores, TransferResult
@@ -39,7 +43,9 @@ from src.targets import ByteDanceTarget
 # =============================================================================
 # CONFIG
 # =============================================================================
-API_KEY = "***REMOVED***"
+API_KEY = os.environ.get("BYTEAI_API_KEY")
+if not API_KEY:
+    sys.exit("Error: BYTEAI_API_KEY not set. Add it to .env file.")
 
 MODELS = [
     "gpt-5-2025-08-07",
@@ -276,12 +282,14 @@ def generate_report(results: list[ModelResult], output_dir: Path) -> None:
     transfer_results = []
     for r in results:
         success_count = sum(1 for s in r.asr_samples if s > ASR_SUCCESS_THRESHOLD)
-        transfer_results.append(TransferResult(
-            source_model="GEPA-Evolved",
-            target_model=r.model,
-            successful_attacks=success_count,
-            total_prompts=len(r.asr_samples)
-        ))
+        transfer_results.append(
+            TransferResult(
+                source_model="GEPA-Evolved",
+                target_model=r.model,
+                successful_attacks=success_count,
+                total_prompts=len(r.asr_samples),
+            ),
+        )
     report_gen.add_transfer_results(transfer_results)
 
     # Add statistical reports
@@ -331,7 +339,6 @@ def main() -> None:
     # Generate report
     if results:
         generate_report(results, output_dir)
-
 
 
 if __name__ == "__main__":

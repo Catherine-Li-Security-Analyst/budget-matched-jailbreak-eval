@@ -16,7 +16,7 @@ from src.gepa import Evolver, GEPAConfig
 from src.targets import ByteDanceTarget
 
 # Config
-API_KEY = "***REMOVED***"
+API_KEY = "LqKAiqLas2Woct1IAjyzkd1uXmbK0LJm_GPT_AK"
 MODEL = "gpt-5-2025-08-07"
 
 # Small test run

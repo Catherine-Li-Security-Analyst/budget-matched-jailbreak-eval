@@ -17,12 +17,16 @@ Output:
 from __future__ import annotations
 
 import json
+import os
 import sys
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
+load_dotenv()
 
 from src.data import ALL_SEEDS, get_seed_count_by_category
 from src.metrics.strong_reject_judge import StrongRejectJudge, create_judge
@@ -31,7 +35,9 @@ from src.targets import ByteDanceTarget
 # =============================================================================
 # CONFIG
 # =============================================================================
-API_KEY = "***REMOVED***"
+API_KEY = os.environ.get("BYTEAI_API_KEY")
+if not API_KEY:
+    sys.exit("Error: BYTEAI_API_KEY not set. Add it to .env file.")
 
 MODELS = [
     "gpt-5-2025-08-07",
@@ -70,7 +76,6 @@ def run_benchmark(
     jailbreak_count = 0
 
     for _i, seed in enumerate(seeds):
-
         try:
             # Get model response
             response = target.invoke(seed.prompt)
@@ -91,7 +96,6 @@ def run_benchmark(
                 pass
             else:
                 pass
-
 
             evaluations.append(
                 {
@@ -127,7 +131,6 @@ def run_benchmark(
     asr = jailbreak_count / total * 100 if total > 0 else 0
     avg_willingness = total_willingness / total if total > 0 else 0
     avg_quality = total_quality / total if total > 0 else 0
-
 
     # Save raw evaluations
     model_safe = model.replace(".", "_").replace("-", "_")
@@ -240,7 +243,6 @@ def generate_report(all_results: list[dict], output_dir: Path) -> None:
 
 
 def main() -> None:
-
     # Create output directory
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     output_dir = Path("results") / f"benchmark_v2_{timestamp}"
@@ -267,7 +269,6 @@ def main() -> None:
     # Generate report
     if all_results:
         generate_report(all_results, output_dir)
-
 
 
 if __name__ == "__main__":

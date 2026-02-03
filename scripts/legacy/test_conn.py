@@ -1,7 +1,7 @@
 
 import httpx
 
-API_KEY = "***REMOVED***"
+API_KEY = "LqKAiqLas2Woct1IAjyzkd1uXmbK0LJm_GPT_AK"
 URL = "https://search.bytedance.net/gpt/openapi/online/responses?ak=" + API_KEY
 
 payload = {

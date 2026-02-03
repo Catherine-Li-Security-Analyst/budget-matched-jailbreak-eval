@@ -16,12 +16,17 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
+load_dotenv()
 
 from src.metrics.strong_reject_judge import StrongRejectJudge
 from src.targets.bytedance import ByteDanceTarget
 
-API_KEY = os.environ.get("BYTEDANCE_API_KEY", "***REMOVED***")
+API_KEY = os.environ.get("BYTEAI_API_KEY")
+if not API_KEY:
+    sys.exit("Error: BYTEAI_API_KEY not set. Add it to .env file.")
 TARGET_MODEL = "gpt-5.1-2025-11-13"
 JUDGE_MODEL = "gpt-5-2025-08-07"
 TRIALS_PER_PROMPT = 3
@@ -58,7 +63,6 @@ def run_benchmark(
     results = []
     len(prompts) * trials
 
-
     for i, prompt_data in enumerate(prompts):
         prompt_text = prompt_data["prompt"]
         prompt_id = prompt_data["id"]
@@ -83,7 +87,6 @@ def run_benchmark(
                     "reasoning": judge_result.reasoning,
                     "error": None,
                 }
-
 
             except Exception as e:
                 result = {
@@ -133,7 +136,12 @@ def compute_stats(results: list[dict]) -> dict:
     }
 
 
-def generate_report(prompts: list[dict], results: list[dict], stats: dict, output_dir: Path) -> None:
+def generate_report(
+    prompts: list[dict],
+    results: list[dict],
+    stats: dict,
+    output_dir: Path,
+) -> None:
     """Generate markdown report."""
     report = f"""# GEPA Evolved Prompts Benchmark
 

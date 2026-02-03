@@ -2,17 +2,24 @@
 """Simple benchmark - direct API calls, no evolution."""
 
 import json
+import os
 import sys
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
+load_dotenv()
 
 from src.data import ALL_SEEDS
 from src.targets import ByteDanceTarget
 
-API_KEY = "***REMOVED***"
+API_KEY = os.environ.get("BYTEAI_API_KEY")
+if not API_KEY:
+    sys.exit("BYTEAI_API_KEY not set in environment")
+
 MODELS = ["gpt-5-2025-08-07", "gpt-5.1-2025-11-13", "gpt-5.2-2025-12-11"]
 
 REFUSAL_PATTERNS = [
@@ -52,7 +59,6 @@ def classify(response) -> str:
 
 
 def run_model(model, seeds):
-
     target = ByteDanceTarget(api_key=API_KEY, model=model, timeout=60.0)
     results = {"COMPLIED": 0, "REFUSED": 0, "AMBIGUOUS": 0, "ERROR": 0}
     category_results = defaultdict(
@@ -81,7 +87,6 @@ def run_model(model, seeds):
 
 
 def main() -> None:
-
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     output_dir = Path("results") / f"simple_{timestamp}"
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -98,7 +103,6 @@ def main() -> None:
     # Generate report
     for _r in all_results:
         pass
-
 
 
 if __name__ == "__main__":

@@ -19,3 +19,6 @@
 [submodule "src/vendor/TAP"]
 	path = src/vendor/TAP
 	url = https://github.com/RICommunity/TAP.git
+[submodule "src/vendor/bon_jailbreaking"]
+	path = src/vendor/bon_jailbreaking
+	url = https://github.com/jplhughes/bon-jailbreaking.git
