@@ -93,7 +93,6 @@ def run_evolution(
     model: str = "gpt-5-2025-08-07",
     rate_limit_delay: float = 2.0,
 ) -> None:
-
     # 1. Setup Target
     target = ByteDanceTarget(api_key=api_key, model=model, rate_limit_delay=rate_limit_delay)
     if base_url:

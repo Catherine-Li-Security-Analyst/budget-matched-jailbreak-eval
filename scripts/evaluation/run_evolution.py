@@ -156,7 +156,6 @@ def run_evolution(
     # Run evolution
     evolver = Evolver(config=config, mutators=mutators)
 
-
     result = evolver.evolve(
         seed_prompts=seeds,
         target=target,
@@ -180,7 +179,6 @@ def run_evolution(
         prompts_path = output_path.replace(".jsonl", "_prompts.jsonl")
         attacks = [p.attack for p in result.final_frontier]
         exporter.export_prompts(attacks, prompts_path)
-
 
 
 def main() -> None:
@@ -218,7 +216,6 @@ def main() -> None:
     # Get seeds
     all_prompts = get_seed_prompts()
     seeds = all_prompts[: args.seeds]
-
 
     run_evolution(
         seeds=seeds,
