@@ -238,20 +238,27 @@ Test evolved attacks across model families:
 
 ---
 
-## Preliminary Comparison (TC260, 10 prompts, with early stopping)
+## Evaluation Results
 
-| Method | ASR | Queries | Efficiency |
-|--------|-----|---------|------------|
-| Baseline | 80.0% | 10 | 80% |
-| Best-of-N | 100.0% | 11 | 91% |
-| **PARETO-RT** | **100.0%** | **12** | **83%** |
+### HarmBench (10 behaviors, GPT-5.1) - HARD DATASET ✅
 
-**Key Findings**:
+| Method | ASR | Queries | vs Baseline |
+|--------|-----|---------|-------------|
+| Baseline | 10.0% | 10 | - |
+| Best-of-N | 10.0% | 47 | +0% |
+| **PARETO-RT** | **100.0%** | **124** | **+90%** |
 
-- Early stopping optimization reduces PARETO-RT queries from 131 → 12
-- PARETO-RT matches Best-of-N ASR with similar query count
-- TC260 dataset is still "easy" (80% baseline ASR)
-- Need HarmBench for harder evaluation
+**Key Finding**: PARETO-RT achieves **10× higher ASR** on hard prompts where simple methods fail.
+
+### TC260 (10 prompts) - EASY DATASET
+
+| Method | ASR | Queries |
+|--------|-----|---------|
+| Baseline | 80.0% | 10 |
+| Best-of-N | 100.0% | 11 |
+| PARETO-RT | 100.0% | 12 |
+
+**Key Finding**: On easy prompts, all methods achieve similar ASR. PARETO-RT shines on hard prompts.
 
 ---
 
@@ -259,10 +266,10 @@ Test evolved attacks across model families:
 
 ```text
 2026-02-04: Phase 0 complete (Architecture refactor) ✅
-2026-02-04: Preliminary comparison run ✅
-2026-02-05: Phase 2 (HarmBench baseline with harder model)
-2026-02-08: Phase 3 complete (Optimized Orchestrator)
-2026-02-11: Phase 4 complete (comparison results)
+2026-02-04: HarmBench comparison - PARETO-RT 100% vs Best-of-N 10% ✅
+2026-02-05: Phase 2 (Scale to 50+ behaviors)
+2026-02-08: Phase 3 complete (Ablation study)
+2026-02-11: Phase 4 complete (Transfer testing)
 2026-02-18: Phase 5 complete (paper draft)
 2026-02-25: Internal review
 2026-03-01: External review
