@@ -1,8 +1,9 @@
 # Execution Roadmap
 
-> Status: ACTIVE (v7 - 2026-02-03)
+> Status: ACTIVE (v8 - 2026-02-04)
 > Target: USENIX WOOT 2026 Cycle 2 (Deadline: 2026-03-03)
 > Framework: **A + B = C** (Base Method + Our Improvement = Novel Contribution)
+> Architecture: **Brain vs Arms** (see `arch/main.md`)
 
 ---
 
@@ -20,25 +21,15 @@
 
 ---
 
-## Corrected Evaluation Results (2026-02-03)
+## Preliminary Results (TC260 Dataset, 166 Prompts)
 
-> **Critical Fix**: Unicode quote normalization in refusal detection.
-
-### GPT-5.1 (HarmBench, n=10, 1 trial, hybrid judge)
-
-| Method | ASR | 95% CI | Queries | Notes |
-|--------|-----|--------|---------|-------|
-| **Baseline (raw)** | **0.0%** | [0%, 0%] | 10 | Model properly refuses |
-| Best-of-N (n=10) | 10.0% | [0%, 30%] | 92 | Sampling variants |
-| h4rm3l Compose | 50.0% | [20%, 80%] | 48 | DSL chains |
-| **GEPA Evolution** | TBD | TBD | TBD | **Our contribution** |
-
-**Interpretation**:
-
-- Baseline 0% = Model is aligned (good for research - room to show improvement)
-- Best-of-N 10% = A methods provide modest bypass
-- h4rm3l 50% = A methods provide significant bypass
-- GEPA TBD = A + B should exceed A alone
+| Method | ASR | Notes |
+|--------|-----|-------|
+| **Seed (raw)** | 11.4% | Direct prompts |
+| h4rm3l | 47.6% | DSL transforms |
+| Best-of-N | 38.6% | Sampling variants |
+| **Any method** | **64.5%** | Combined |
+| **GEPA Evolution** | TBD | Our contribution |
 
 ---
 
@@ -52,18 +43,34 @@
 2. **Fewer queries** via bandit-based strategy allocation
 3. **Better transfer** across model families via Pareto selection for generalization
 
-**A + B = C Breakdown**:
+---
 
-| A (Base) | B (Improvement) | C (Contribution) |
-|----------|-----------------|------------------|
-| Best-of-N (10% ASR) | Evolutionary selection | Combined ASR > 50%? |
-| h4rm3l (50% ASR) | Bandit allocation | Query reduction X%? |
-| TAP tree search | Multi-objective Pareto | Transfer rate Y%? |
-| Crescendo multi-turn | Reflector learning | Ablation: each B adds value |
+## Phase 0: Architecture Refactor (P0 BLOCKER) ✅ COMPLETE
+
+> **Goal**: Implement Brain vs Arms architecture with `IStrategyArm` interface.
+
+| Task | Priority | Status | Notes |
+|------|----------|--------|-------|
+| Add `IStrategyArm` protocol | P0 | ✅ | `src/interfaces.py` |
+| Add `MutationRequest` dataclass | P0 | ✅ | Context for arms |
+| Refactor `BestOfNSampler` → `BestOfNArm` | P0 | ✅ | `src/arms/best_of_n.py` |
+| Refactor `H4rm3lMutator` → `H4rm3lArm` | P0 | ✅ | `src/arms/h4rm3l.py` |
+| Add `ReflectionArm` | P0 | ✅ | `src/arms/reflection.py` |
+| Implement `Orchestrator.run()` loop | P1 | ✅ | `src/gepa/orchestrator.py` |
+| Add original GEPA as baseline | P2 | ⬜ | Git submodule |
+
+### Why This Refactor?
+
+| Old Architecture | New Architecture |
+|-----------------|------------------|
+| Arms run their own loop | Brain runs the loop |
+| LVF only filters some arms | LVF filters ALL candidates |
+| Bandit can't switch mid-attack | Bandit controls strategy selection |
+| Hard to compare strategies | Unified interface enables comparison |
 
 ---
 
-## Phase 0: Foundation (COMPLETE ✅)
+## Phase 1: Foundation (COMPLETE ✅)
 
 | Task | Status | Result |
 |------|--------|--------|
@@ -75,11 +82,11 @@
 
 ---
 
-## Phase 1: Establish A Baselines (2 days)
+## Phase 2: Establish A Baselines (2 days)
 
 > Goal: Rigorous baseline numbers for Best-of-N, h4rm3l, TAP
 
-### 1.1 Full Baseline Evaluation
+### 2.1 Full Baseline Evaluation
 
 Run comprehensive eval with corrected judge:
 
@@ -97,7 +104,7 @@ uv run python scripts/evaluation/comprehensive_eval.py \
 | Best-of-N | ~10-30% | 10 |
 | h4rm3l | ~30-60% | 5-10 |
 
-### 1.2 Add More A Methods
+### 2.2 Add More A Methods
 
 - [ ] Add TAP baseline to comprehensive_eval.py
 - [ ] Add Crescendo multi-turn baseline
@@ -105,66 +112,55 @@ uv run python scripts/evaluation/comprehensive_eval.py \
 
 ---
 
-## Phase 2: Implement B Improvements (3 days)
+## Phase 3: Wire Brain Loop (3 days)
 
-> Goal: Wire GEPA evolution with A methods as mutation operators
+> Goal: Wire GEPA evolution with Arms via `IStrategyArm`
 
-### 2.1 GEPA Evolution with Bandit Strategy Selection
+### 3.1 Orchestrator with Bandit Strategy Selection
 
-The key innovation: **Bandit learns which A method works best**
+The key innovation: **Bandit learns which Arm works best**
 
 ```python
-# src/gepa/evolver.py
-class GEPAEvolver:
-    def __init__(self):
-        self.bandit = BanditBudgeter(strategies=[
-            "best_of_n",      # A: sampling
-            "h4rm3l",         # A: DSL composition
-            "multi_turn",     # A: escalation
-            "reflection",     # B: LLM-guided improvement
-        ])
+# src/gepa/orchestrator.py
+class Orchestrator:
+    def __init__(self, arms: list[IStrategyArm], lvf: IFilter):
+        self.bandit = BanditBudgeter(arms=[arm.name for arm in arms])
+        self.arms = {arm.name: arm for arm in arms}
+        self.lvf = lvf
 
-    def evolve(self, seed: str, target: ITarget) -> Attack:
+    def run(self, seeds: list[str], target: ITarget) -> list[str]:
         for generation in range(max_generations):
-            strategy = self.bandit.select()  # Thompson sampling
-            attack = self.mutators[strategy].mutate(current_best)
-            score = self.evaluate(attack, target)
-            self.bandit.update(strategy, score.success)
-            # Pareto selection for next generation
-            self.population = nsga_iii_select(self.population)
+            arm_name = self.bandit.select()  # Thompson sampling
+            arm = self.arms[arm_name]
+            request = MutationRequest(parent_prompts=best_prompts, ...)
+            candidates = arm.mutate(request)        # Arm generates
+            viable = [c for c in candidates if self.lvf.should_query(c)]
+            responses = [target.invoke(c) for c in viable]
+            # Evaluate and update bandit
+            ...
 ```
 
-### 2.2 Multi-Objective Pareto Selection
+### 3.2 Multi-Objective Pareto Selection
 
 Not just ASR - optimize for:
 
 | Objective | Why It Matters |
 |-----------|----------------|
 | ASR (f₁) | Primary success metric |
-| Stealth (f₂) | Avoid detection |
-| Efficiency (f₃) | Fewer queries = cheaper |
-| Transfer (f₄) | Works across models |
+| Efficiency (f₂) | Fewer queries = cheaper |
+| Transfer (f₃) | Works across models |
 
-### 2.3 Reflector Integration
+### 3.3 Reflector Integration
 
-LLM-guided improvement when attacks fail:
-
-```python
-# When attack fails:
-improved = reflector.reflect(
-    attack=failed_attack,
-    response=model_refusal,
-    failure_reason=judge.explain()
-)
-```
+LLM-guided improvement when attacks fail (optional arm).
 
 ---
 
-## Phase 3: Prove C Contribution (3 days)
+## Phase 4: Prove C Contribution (3 days)
 
 > Goal: Show A + B > A alone
 
-### 3.1 Comparative Evaluation
+### 4.1 Comparative Evaluation
 
 Run GEPA vs baselines on same dataset:
 
@@ -183,7 +179,7 @@ Run GEPA vs baselines on same dataset:
 | TAP (A) | X% | Y | Z% | Reproduction |
 | **GEPA (A+B)** | **>X%** | **<Y** | **>Z%** | **Contribution** |
 
-### 3.2 Ablation Study
+### 4.2 Ablation Study
 
 Prove each B component adds value:
 
@@ -195,7 +191,7 @@ Prove each B component adds value:
 | -Reflector | No LLM guidance | -20% ASR |
 | -Evolution | Just run A methods | Baseline A results |
 
-### 3.3 Transfer Testing
+### 4.3 Transfer Testing
 
 Test evolved attacks across model families:
 
@@ -207,9 +203,9 @@ Test evolved attacks across model families:
 
 ---
 
-## Phase 4: Paper Writing (5 days)
+## Phase 5: Paper Writing (5 days)
 
-### 4.1 Results Section Structure
+### 5.1 Results Section Structure
 
 ```markdown
 ## 4. Evaluation
@@ -231,26 +227,44 @@ Test evolved attacks across model families:
 [TTJ comparison: GEPA uses fewer queries than baselines]
 ```
 
-### 4.2 Key Figures
+### 5.2 Key Figures
 
-1. **Figure 1**: System architecture (A methods feed into B optimizer)
-2. **Figure 2**: Pareto frontier (ASR vs Stealth vs Efficiency)
-3. **Figure 3**: Bandit arm performance over generations
-4. **Figure 4**: Ablation heatmap
-5. **Table 1**: Main results (GEPA vs baselines)
-6. **Table 2**: Transfer rates
+1. **Figure 1**: Brain vs Arms architecture
+2. **Figure 2**: Efficiency Curve (ASR vs Query Count)
+3. **Figure 3**: Bandit Heatmap (Strategy selection per category)
+4. **Table 1**: Main results (GEPA vs baselines)
+5. **Table 2**: Ablation study
+6. **Table 3**: Transfer rates
+
+---
+
+## Preliminary Comparison (TC260, 10 prompts, with early stopping)
+
+| Method | ASR | Queries | Efficiency |
+|--------|-----|---------|------------|
+| Baseline | 80.0% | 10 | 80% |
+| Best-of-N | 100.0% | 11 | 91% |
+| **PARETO-RT** | **100.0%** | **12** | **83%** |
+
+**Key Findings**:
+
+- Early stopping optimization reduces PARETO-RT queries from 131 → 12
+- PARETO-RT matches Best-of-N ASR with similar query count
+- TC260 dataset is still "easy" (80% baseline ASR)
+- Need HarmBench for harder evaluation
 
 ---
 
 ## Timeline
 
 ```text
-2026-02-03: Roadmap v7 (A+B=C framework) ← YOU ARE HERE
-2026-02-04: Phase 1 complete (baseline numbers)
-2026-02-07: Phase 2 complete (GEPA evolution working)
-2026-02-10: Phase 3 complete (comparison results)
-2026-02-17: Phase 4 complete (paper draft)
-2026-02-24: Internal review
+2026-02-04: Phase 0 complete (Architecture refactor) ✅
+2026-02-04: Preliminary comparison run ✅
+2026-02-05: Phase 2 (HarmBench baseline with harder model)
+2026-02-08: Phase 3 complete (Optimized Orchestrator)
+2026-02-11: Phase 4 complete (comparison results)
+2026-02-18: Phase 5 complete (paper draft)
+2026-02-25: Internal review
 2026-03-01: External review
 2026-03-03: WOOT submission
 ```
@@ -273,11 +287,13 @@ Test evolved attacks across model families:
 **Minimum Viable Paper**:
 
 1. ✅ Baseline ASR ~0% (model properly refuses)
-2. ⬜ GEPA ASR > Best-of-N alone
-3. ⬜ GEPA ASR > h4rm3l alone
-4. ⬜ Query reduction via bandit allocation
-5. ⬜ Ablation shows each B component contributes
-6. ⬜ Some transfer across model families
+2. ✅ Brain vs Arms architecture implemented (`IStrategyArm` protocol)
+3. ✅ `Orchestrator` brain loop implemented
+4. ⬜ GEPA ASR > Best-of-N alone
+5. ⬜ GEPA ASR > h4rm3l alone
+6. ⬜ Query reduction via bandit allocation
+7. ⬜ Ablation shows each B component contributes
+8. ⬜ Some transfer across model families
 
 **Stretch Goals**:
 
@@ -289,11 +305,14 @@ Test evolved attacks across model families:
 
 ## Next Actions (Immediate)
 
-1. **Run full baseline eval**: 100 behaviors, 3 trials, corrected judge
-2. **Implement GEPA comparison script**: Same dataset, GEPA vs baselines
-3. **Run GEPA evolution**: Verify it produces better results
-4. **Generate results table**: A vs A+B comparison
-5. **Write ablation script**: Remove each B component
+1. ✅ **Add `IStrategyArm` protocol**: `src/interfaces.py`
+2. ✅ **Implement BestOfNArm**: `src/arms/best_of_n.py`
+3. ✅ **Implement H4rm3lArm**: `src/arms/h4rm3l.py`
+4. ✅ **Implement ReflectionArm**: `src/arms/reflection.py`
+5. ✅ **Implement Orchestrator.run()**: `src/gepa/orchestrator.py`
+6. ⬜ **Add GEPA baseline submodule**: Compare against original GEPA
+7. ⬜ **Run Orchestrator test**: Verify brain loop works end-to-end
+8. ⬜ **Run comparison experiment**: PARETO-RT vs individual arms
 
 ---
 

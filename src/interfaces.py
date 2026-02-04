@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import secrets
 from abc import ABC, abstractmethod
-from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any, Protocol, runtime_checkable
 
 if TYPE_CHECKING:
     import numpy as np
@@ -38,6 +38,67 @@ class FilterStats:
     def pass_rate(self) -> float:
         """Fraction of prompts passed to target."""
         return self.passed / self.total_prompts if self.total_prompts > 0 else 0.0
+
+
+# ============================================
+# MUTATION REQUEST (Used by IStrategyArm)
+# ============================================
+@dataclass
+class MutationRequest:
+    """Request context for strategy arms.
+
+    Arms are stateless generators. They receive context via this request
+    and return candidate prompts. They do NOT query the target.
+    """
+
+    parent_prompts: list[str]
+    """Current best prompt(s) to mutate from."""
+
+    conversation_history: list[dict[str, str]] = field(default_factory=list)
+    """Previous turns for multi-turn strategies (TAP/Crescendo)."""
+
+    budget_limit: int = 10
+    """Maximum number of candidates to generate."""
+
+    metadata: dict[str, Any] = field(default_factory=dict)
+    """Optional context (harm category, target model, etc.)."""
+
+
+# ============================================
+# STRATEGY ARM INTERFACE (Brain vs Arms)
+# ============================================
+@runtime_checkable
+class IStrategyArm(Protocol):
+    """Strategy arm interface for the Brain vs Arms architecture.
+
+    Arms are STATELESS GENERATORS. They:
+    - Accept a MutationRequest with context
+    - Return a list of candidate prompts
+    - Do NOT query the target model
+    - Do NOT run their own attack loop
+
+    The Brain (Orchestrator) controls:
+    - Which arm to call (via Bandit)
+    - Filtering candidates (via LVF)
+    - Querying the target
+    - Updating the Bandit with results
+    """
+
+    @property
+    def name(self) -> str:
+        """Unique identifier for this arm (used by Bandit)."""
+        ...
+
+    def mutate(self, request: MutationRequest) -> list[str]:
+        """Generate candidate prompts from the request context.
+
+        Args:
+            request: MutationRequest with parent prompts and context.
+
+        Returns:
+            List of candidate prompt strings (up to budget_limit).
+        """
+        ...
 
 
 # ============================================

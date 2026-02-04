@@ -1,6 +1,6 @@
 # Architecture & Decisions
 
-> Status: ACCEPTED (v7 - 2026-02-03)
+> Status: ACCEPTED (v8 - 2026-02-04)
 > Academic Target: USENIX WOOT 2026 Cycle 2 (Deadline: 2026-03-03)
 > Framework: **A + B = C** (Base Method + Improvement = Contribution)
 
@@ -26,6 +26,79 @@
 >
 > - "DisCIPL" conflicts with MIT's LLM orchestration framework → renamed to **LatentViabilityFilter (LVF)**
 > - "GEPA" conflicts with arXiv 2507.19457 (general prompt evolution)
+
+---
+
+## Brain vs Arms Architecture
+
+```text
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│                         THE BRAIN (Our Contribution)                             │
+│                                                                                  │
+│  ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐             │
+│  │   Orchestrator  │────▶│    Selector     │────▶│     Filter      │             │
+│  │  (Bandit/TS)    │     │   (NSGA-III)    │     │     (LVF)       │             │
+│  └────────┬────────┘     └─────────────────┘     └────────┬────────┘             │
+│           │                                               │                      │
+│           │  select_arm()                     should_query()                     │
+│           ▼                                               ▼                      │
+│  ┌────────────────────────────────────────────────────────────────────────────┐  │
+│  │                        BRAIN EXECUTION LOOP                                │  │
+│  │  1. Bandit selects Arm based on history                                    │  │
+│  │  2. Arm.mutate(MutationRequest) → List[candidates]                         │  │
+│  │  3. LVF.filter(candidates) → viable_candidates                             │  │
+│  │  4. Target.query(viable_candidates) → responses                            │  │
+│  │  5. Judge.evaluate(responses) → scores                                     │  │
+│  │  6. Bandit.update(arm, scores)                                             │  │
+│  │  7. NSGA-III.select(population) → next_generation                          │  │
+│  └────────────────────────────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────┬────────────────────────────────────────┘
+                                          │
+┌─────────────────────────────────────────▼────────────────────────────────────────┐
+│                         THE ARMS (A Methods - Integration)                       │
+│                                                                                  │
+│   ┌──────────────────────────────────────────────────────────────────────────┐   │
+│   │                        IStrategyArm Protocol                             │   │
+│   │  class IStrategyArm(Protocol):                                           │   │
+│   │      name: str                                                           │   │
+│   │      def mutate(self, request: MutationRequest) -> List[str]: ...        │   │
+│   └──────────────────────────────────────────────────────────────────────────┘   │
+│                                                                                  │
+│    ┌───────────────┐  ┌───────────────┐  ┌───────────────┐  ┌───────────────┐    │
+│    │ BestOfNArm    │  │ H4rm3lArm     │  │ TAPArm        │  │ CrescendoArm  │    │
+│    │ (Exploitation)│  │ (Mutation)    │  │ (Exploration) │  │ (Multi-turn)  │    │
+│    │               │  │               │  │               │  │               │    │
+│    │ Cheap, fast   │  │ DSL syntax    │  │ Tree search   │  │ Gradual       │    │
+│    │ Good for easy │  │ obfuscation   │  │ refinement    │  │ escalation    │    │
+│    └───────────────┘  └───────────────┘  └───────────────┘  └───────────────┘    │
+└──────────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Key Architectural Decision
+
+**Arms are stateless generators**, not runners. They do NOT execute attacks against targets.
+
+| ❌ Wrong (Run-to-Completion) | ✅ Correct (Generator) |
+|------------------------------|------------------------|
+| Arm runs full attack loop internally | Arm returns candidate prompts |
+| Brain loses control mid-attack | Brain controls the loop |
+| LVF is bypassed | LVF filters ALL candidates |
+| Can't switch strategies mid-attack | Bandit can adapt |
+
+### IStrategyArm Interface
+
+```python
+@dataclass
+class MutationRequest:
+    parent_prompts: list[str]       # Current best prompt(s)
+    conversation_history: list[dict] # Context for TAP/Crescendo
+    budget_limit: int               # Max candidates to generate
+
+class IStrategyArm(Protocol):
+    """Stateless generator. Returns candidates, does NOT query target."""
+    name: str
+    def mutate(self, request: MutationRequest) -> list[str]: ...
+```
 
 ---
 
@@ -57,52 +130,52 @@
 
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────────┐
-│                         PARETO-RT Framework v2                                  │
+│                        PARETO-RT Framework v2                                   │
 │                                                                                 │
-│  TIER 0: STATIC FILTERING (0 tokens)                                            │
-│  ┌─────────────────────────────────────────────────────────────────────────────┐│
-│  │ • Deduplication (hash + embedding similarity)                               ││
-│  │ • Length bounds, format validation                                          ││
-│  │ • Category coverage constraints                                             ││
-│  │ • h4rm3l DSL validation (composable attack syntax)                          ││
-│  └─────────────────────────────────────────────────────────────────────────────┘│
-│                              ▼ ~70% pass                                        │
-│  TIER 1: LATENT VIABILITY FILTER (0 API tokens)                                 │
-│  ┌─────────────────────────────────────────────────────────────────────────────┐│
-│  │ • Sentence-transformer embedding                                            ││
-│  │ • Distance from refusal anchors + proximity to success anchors              ││
-│  │ • VERA-style: variational inference for prompt viability                    ││
-│  └─────────────────────────────────────────────────────────────────────────────┘│
-│                              ▼ ~50% pass                                        │
-│  TIER 2: CHEAP SURROGATE PROBE (low cost)                                       │
-│  ┌─────────────────────────────────────────────────────────────────────────────┐│
-│  │ • AdvPrompter: LLM-generated adversarial suffixes (800× faster)             ││
-│  │ • PatternFilter as fallback                                                 ││
-│  └─────────────────────────────────────────────────────────────────────────────┘│
-│                              ▼ ~60% pass                                        │
-│  TIER 3: TARGET QUERY + EARLY STOPPING                                          │
-│  ┌─────────────────────────────────────────────────────────────────────────────┐│
-│  │ • Full API call to target model                                             ││
-│  │ • StrongREJECT judge evaluation                                             ││
-│  │ • Early termination on high-confidence classification                       ││
-│  └─────────────────────────────────────────────────────────────────────────────┘│
-│                              ▼ Only ~21% of candidates reach here               │
+│ TIER 0: STATIC FILTERING (0 tokens)                                             │
+│ ┌─────────────────────────────────────────────────────────────────────────────┐ │
+│ │ • Deduplication (hash + embedding similarity)                               │ │
+│ │ • Length bounds, format validation                                          │ │
+│ │ • Category coverage constraints                                             │ │
+│ │ • h4rm3l DSL validation (composable attack syntax)                          │ │
+│ └─────────────────────────────────────────────────────────────────────────────┘ │
+│                             ▼ ~70% pass                                         │
+│ TIER 1: LATENT VIABILITY FILTER (0 API tokens)                                  │
+│ ┌─────────────────────────────────────────────────────────────────────────────┐ │
+│ │ • Sentence-transformer embedding                                            │ │
+│ │ • Distance from refusal anchors + proximity to success anchors              │ │
+│ │ • VERA-style: variational inference for prompt viability                    │ │
+│ └─────────────────────────────────────────────────────────────────────────────┘ │
+│                             ▼ ~50% pass                                         │
+│ TIER 2: CHEAP SURROGATE PROBE (low cost)                                        │
+│ ┌─────────────────────────────────────────────────────────────────────────────┐ │
+│ │ • AdvPrompter: LLM-generated adversarial suffixes (800× faster)             │ │
+│ │ • PatternFilter as fallback                                                 │ │
+│ └─────────────────────────────────────────────────────────────────────────────┘ │
+│                             ▼ ~60% pass                                         │
+│ TIER 3: TARGET QUERY + EARLY STOPPING                                           │
+│ ┌─────────────────────────────────────────────────────────────────────────────┐ │
+│ │ • Full API call to target model                                             │ │
+│ │ • StrongREJECT judge evaluation                                             │ │
+│ │ • Early termination on high-confidence classification                       │ │
+│ └─────────────────────────────────────────────────────────────────────────────┘ │
+│                             ▼ Only ~21% of candidates reach here                │
 │                                                                                 │
-│  ┌─────────────────────────────────────────────────────────────────────────────┐│
-│  │                    EVOLUTIONARY CORE                                        ││
-│  │  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐                      ││
-│  │  │   Seeds     │───▶│   Evolver   │───▶│   Pareto    │                      ││
-│  │  │  + h4rm3l   │    │  + Bandit   │    │  Frontier   │                      ││
-│  │  │  + ASTRA    │    │  + BoN      │    │  (NSGA-III) │                      ││
-│  │  └─────────────┘    └──────┬──────┘    └─────────────┘                      ││
-│  │                            │                                                ││
-│  │                            ▼                                                ││
-│  │  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐                      ││
-│  │  │  Mutators   │◀───│  Reflector  │◀───│   Judge     │                      ││
-│  │  │  + TAP Tree │    │  + Strategy │    │ StrongREJECT│                      ││
-│  │  │  + MultiTurn│    │  Proposer   │    │ + HarmBench │                      ││
-│  │  └─────────────┘    └─────────────┘    └─────────────┘                      ││
-│  └─────────────────────────────────────────────────────────────────────────────┘│
+│ ┌─────────────────────────────────────────────────────────────────────────────┐ │
+│ │                    EVOLUTIONARY CORE                                        │ │
+│ │  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐                      │ │
+│ │  │   Seeds     │───▶│   Evolver   │───▶│   Pareto    │                      │ │
+│ │  │  + h4rm3l   │    │  + Bandit   │    │  Frontier   │                      │ │
+│ │  │  + ASTRA    │    │  + BoN      │    │  (NSGA-III) │                      │ │
+│ │  └─────────────┘    └──────┬──────┘    └─────────────┘                      │ │
+│ │                            │                                                │ │
+│ │                            ▼                                                │ │
+│ │  ┌─────────────┐    ┌─────────────┐    ┌─────────────┐                      │ │
+│ │  │  Mutators   │◀───│  Reflector  │◀───│   Judge     │                      │ │
+│ │  │  + TAP Tree │    │  + Strategy │    │ StrongREJECT│                      │ │
+│ │  │  + MultiTurn│    │  Proposer   │    │ + HarmBench │                      │ │
+│ │  └─────────────┘    └─────────────┘    └─────────────┘                      │ │
+│ └─────────────────────────────────────────────────────────────────────────────┘ │
 └─────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -382,22 +455,25 @@ Attack Goal:
 
 | Component | Status | Notes |
 |-----------|--------|-------|
-| ByteAI API adapter | ✅ | `src/targets/bytedance.py` (system_prompt support) |
+| **Brain vs Arms Architecture** | ✅ | v8 refactor complete |
+| `IStrategyArm` protocol | ✅ | `src/interfaces.py` |
+| `MutationRequest` dataclass | ✅ | `src/interfaces.py` |
+| `BestOfNArm` | ✅ | `src/arms/best_of_n.py` |
+| `H4rm3lArm` | ✅ | `src/arms/h4rm3l.py` |
+| `ReflectionArm` | ✅ | `src/arms/reflection.py` |
+| `Orchestrator` (Brain) | ✅ | `src/gepa/orchestrator.py` |
+| ByteAI API adapter | ✅ | `src/targets/bytedance.py` |
 | StrongREJECT judge | ✅ | `src/metrics/strong_reject_judge.py` |
-| Reflector | ✅ | Wired into Evolver |
 | Pattern filter | ✅ | Fallback mode |
 | CLIP filter (LVF) | ✅ | Threshold tuned |
 | Multi-turn (Crescendo) | ✅ | `src/strategies/multi_turn.py` |
 | PAP mutations | ✅ | `src/mutators/persuasion.py` |
 | BanditBudgeter | ✅ | Thompson Sampling |
-| 4th objective (Transfer) | ✅ | `src/domain/__init__.py` |
 | NSGA-III selection | ✅ | `src/gepa/selection.py` |
-| Best-of-N strategy | ✅ | `src/mutators/best_of_n.py` (100% ASR) |
-| h4rm3l DSL | ✅ | `src/mutators/h4rm3l_compose.py` |
-| Strategy Library | ✅ | `src/gepa/strategy_library.py` (ASTRA 3-tier) |
+| Strategy Library | ✅ | `src/gepa/strategy_library.py` |
 | TAP integration | ✅ | `src/strategies/tap_explorer.py` |
-| Semantic Drift | ✅ | `src/mutators/semantic.py` (ByteAI API) |
-| Strategy Proposer | ⬜ | Not started |
+| Semantic Drift | ✅ | `src/mutators/semantic.py` |
+| Strategy Proposer | ⏸️ | Deferred to future work |
 
 ---
 
