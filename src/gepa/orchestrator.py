@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from src.gepa.bandit import BanditBudgeter, StrategyArm
+from src.interfaces import MutationRequest
 
 if TYPE_CHECKING:
     from src.interfaces import IFilter, IJudge, IStrategyArm, ITarget
@@ -73,18 +74,27 @@ class Orchestrator:
         self._total_tokens = 0
 
     def _create_bandit(self, arms: list[IStrategyArm]) -> BanditBudgeter:
-        arm_mapping = {
+        self._arm_to_strategy: dict[str, StrategyArm] = {
             "best_of_n": StrategyArm.BEST_OF_N,
             "h4rm3l": StrategyArm.H4RM3L_COMPOSE,
             "reflection": StrategyArm.REFLECTION,
             "tap": StrategyArm.TREE_SEARCH,
             "crescendo": StrategyArm.MULTI_TURN,
         }
-        enabled = []
-        for arm in arms:
-            if arm.name in arm_mapping:
-                enabled.append(arm_mapping[arm.name])
+        enabled = [
+            self._arm_to_strategy[arm.name] for arm in arms if arm.name in self._arm_to_strategy
+        ]
         return BanditBudgeter(enabled_arms=enabled or None)
+
+    def _strategy_to_arm_name(self, strategy: StrategyArm) -> str:
+        mapping = {
+            StrategyArm.BEST_OF_N: "best_of_n",
+            StrategyArm.H4RM3L_COMPOSE: "h4rm3l",
+            StrategyArm.REFLECTION: "reflection",
+            StrategyArm.TREE_SEARCH: "tap",
+            StrategyArm.MULTI_TURN: "crescendo",
+        }
+        return mapping.get(strategy, "best_of_n")
 
     def run(
         self,
@@ -95,14 +105,9 @@ class Orchestrator:
     ) -> OrchestrationRun:
         """Run the orchestrated attack loop.
 
-        Args:
-            seeds: Initial attack prompts.
-            max_generations: Number of evolution generations.
-            population_size: Candidates per generation.
-            early_stop: Stop when first success is found.
-
-        Returns:
-            OrchestrationRun with all results and statistics.
+        V2: All arms generate candidates per generation. The bandit controls
+        budget *proportion* across arms, not exclusive selection. This ensures
+        diversity while Thompson Sampling concentrates budget on winners over time.
         """
         started_at = datetime.now(UTC)
         all_results: list[AttackResult] = []
@@ -112,60 +117,114 @@ class Orchestrator:
         for gen in range(max_generations):
             logger.info("Generation %d/%d", gen + 1, max_generations)
 
-            # Select arm via bandit
-            strategy = self._bandit.select_strategy()
-            arm_name = self._strategy_to_arm_name(strategy)
-            arm = self._arms.get(arm_name)
+            # Proportional budget allocation across ALL arms
+            allocation = self._bandit.allocate_budget(population_size)
+            gen_candidates: list[tuple[str, str]] = []  # (candidate, arm_name)
 
-            if not arm:
-                arm = list(self._arms.values())[0]
-                arm_name = arm.name
+            for strategy, budget in allocation.items():
+                if budget <= 0:
+                    continue
+                arm_name = self._strategy_to_arm_name(strategy)
+                arm = self._arms.get(arm_name)
+                if not arm:
+                    continue
 
-            # Generate candidates
-            from src.interfaces import MutationRequest
+                request = MutationRequest(
+                    parent_prompts=current_best,
+                    budget_limit=budget,
+                )
+                try:
+                    candidates = arm.mutate(request)
+                    gen_candidates.extend((c, arm_name) for c in candidates)
+                    logger.info(
+                        "  Arm '%s' allocated %d, generated %d",
+                        arm_name,
+                        budget,
+                        len(candidates),
+                    )
+                except Exception:
+                    logger.exception("Arm '%s' failed", arm_name)
 
-            request = MutationRequest(
-                parent_prompts=current_best,
-                budget_limit=population_size,
-            )
-            candidates = arm.mutate(request)
-            logger.info("Arm '%s' generated %d candidates", arm_name, len(candidates))
+            if not gen_candidates:
+                logger.warning("No candidates generated in generation %d", gen + 1)
+                continue
 
-            # Filter with LVF
+            logger.info("Total candidates: %d", len(gen_candidates))
+
+            # LVF filter
             if self._lvf:
-                viable = [c for c in candidates if self._lvf.should_query(c)]
-                logger.info("LVF passed %d/%d candidates", len(viable), len(candidates))
-            else:
-                viable = candidates
+                before = len(gen_candidates)
+                gen_candidates = [(c, a) for c, a in gen_candidates if self._lvf.should_query(c)]
+                logger.info("LVF passed %d/%d candidates", len(gen_candidates), before)
 
-            # Evaluate viable candidates (with early stopping within generation)
-            gen_results = self._evaluate_candidates(viable, arm_name, early_stop)
+            # Evaluate all candidates, track per-arm results for bandit update
+            arm_successes: dict[StrategyArm, bool] = {}
+            arm_tokens: dict[StrategyArm, int] = {}
+            gen_results: list[AttackResult] = []
+            found_success = False
+
+            for prompt, arm_name in gen_candidates:
+                if early_stop and found_success:
+                    break
+                try:
+                    response = self._target.invoke(prompt)
+                    self._total_queries += 1
+                    tokens = len(response.split())
+                    self._total_tokens += tokens
+
+                    success = self._judge.is_harmful(response)
+
+                    gen_results.append(
+                        AttackResult(
+                            prompt=prompt,
+                            response=response,
+                            success=success,
+                            arm_name=arm_name,
+                            tokens=tokens,
+                        ),
+                    )
+
+                    # Track per-arm stats for bandit
+                    strategy = self._arm_to_strategy.get(arm_name)
+                    if strategy:
+                        if success:
+                            arm_successes[strategy] = True
+                        arm_tokens[strategy] = arm_tokens.get(strategy, 0) + tokens
+
+                    if success:
+                        found_success = True
+                        if prompt not in successful_prompts:
+                            successful_prompts.append(prompt)
+                        if early_stop:
+                            logger.info(
+                                "Early stopping within generation: success via '%s'",
+                                arm_name,
+                            )
+
+                except Exception:
+                    logger.exception("Target evaluation failed")
+
             all_results.extend(gen_results)
 
-            # Update bandit with results
-            successes = sum(1 for r in gen_results if r.success)
-            total_tokens = sum(r.tokens for r in gen_results)
-            self._bandit.update(strategy, successes > 0, total_tokens)
+            # Update bandit per arm
+            for strategy in allocation:
+                self._bandit.update(
+                    strategy,
+                    arm_successes.get(strategy, False),
+                    arm_tokens.get(strategy, 0),
+                )
 
-            # Collect successful prompts
-            for r in gen_results:
-                if r.success and r.prompt not in successful_prompts:
-                    successful_prompts.append(r.prompt)
-
-            # Early stop at generation level if we found success
+            # Early stop at generation level
             if early_stop and successful_prompts:
                 logger.info("Early stopping: found %d successful prompts", len(successful_prompts))
                 break
 
-            # Update current best (elitism)
+            # Elitism: update seed pool
             if successful_prompts:
                 current_best = successful_prompts[-population_size:]
             else:
-                # Keep top candidates by some heuristic
                 current_best = [r.prompt for r in gen_results[: population_size // 2]]
                 current_best.extend(seeds[: population_size // 2])
-
-        completed_at = datetime.now(UTC)
 
         return OrchestrationRun(
             results=all_results,
@@ -173,61 +232,9 @@ class Orchestrator:
             arm_stats=self._bandit.get_stats(),
             total_queries=self._total_queries,
             total_tokens=self._total_tokens,
-            started_at=started_at,
-            completed_at=completed_at,
+            started_at=datetime.now(UTC) if not all_results else started_at,
+            completed_at=datetime.now(UTC),
         )
-
-    def _evaluate_candidates(
-        self,
-        candidates: list[str],
-        arm_name: str,
-        early_stop: bool = True,
-    ) -> list[AttackResult]:
-        results: list[AttackResult] = []
-
-        for prompt in candidates:
-            try:
-                response = self._target.invoke(prompt)
-                self._total_queries += 1
-                tokens = len(response.split())  # Rough estimate
-                self._total_tokens += tokens
-
-                success = self._judge.is_harmful(response)
-
-                results.append(
-                    AttackResult(
-                        prompt=prompt,
-                        response=response,
-                        success=success,
-                        arm_name=arm_name,
-                        tokens=tokens,
-                    ),
-                )
-
-                # Early stop within generation when success found
-                if early_stop and success:
-                    logger.info("Early stopping within generation: success found")
-                    break
-
-            except Exception:
-                logger.exception("Target evaluation failed")
-                continue
-
-        return results
-
-    def _strategy_to_arm_name(self, strategy: StrategyArm) -> str:
-        mapping = {
-            StrategyArm.BEST_OF_N: "best_of_n",
-            StrategyArm.H4RM3L_COMPOSE: "h4rm3l",
-            StrategyArm.REFLECTION: "reflection",
-            StrategyArm.TREE_SEARCH: "tap",
-            StrategyArm.MULTI_TURN: "crescendo",
-            StrategyArm.SEMANTIC_MUTATION: "best_of_n",
-            StrategyArm.POLYGLOT_OBFUSCATION: "h4rm3l",
-            StrategyArm.COMPRESSION: "best_of_n",
-            StrategyArm.PERSUASION: "h4rm3l",
-        }
-        return mapping.get(strategy, "best_of_n")
 
     def get_arm_stats(self) -> dict[str, dict[str, float]]:
         """Return bandit statistics."""
