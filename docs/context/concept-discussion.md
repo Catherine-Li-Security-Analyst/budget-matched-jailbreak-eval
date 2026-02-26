@@ -3,12 +3,26 @@
 **Updated**: 2026-01-13
 **Target**: USENIX WOOT 2026 Cycle 2 (Deadline: 2026-03-03)
 
+> [!CAUTION]
+> **RETRACTED NUMBERS (2026-02-26)**: The "7.7× ASR improvement" and "41.7% ASR on GPT-5.1"
+> claims in Sections 1 and 7.1 were measured with **buggy Unicode refusal detection** (keyword
+> matching that counted refusals as successes). These numbers are INVALID.
+>
+> **Current validated results** (HarmBench 100 behaviors × 3 trials, hybrid judge):
+>
+> - Baseline: 1.0% | Best-of-N: 22.0% | h4rm3l: 24.7%
+> - PARETO-RT V1 (20 behaviors, exclusive bandit): 25.0% (5/20)
+> - PARETO-RT V2 (proportional bandit): pending
+>
+> This document is a **historical council synthesis**. Do NOT cite its numbers.
+> See `docs/roadmap.md` for current validated results.
+
 ---
 
 ## 1. Core Principle
 
 GEPA-DisCIPL is an evolutionary multi-objective optimization framework for automated jailbreak attack synthesis against frontier LLMs.
-**Key Result**: 7.7× ASR improvement on GPT-5.1 (5.4% → 41.7%), 40% query reduction via DisCIPL.
+**Key Result**: ~~7.7× ASR improvement on GPT-5.1 (5.4% → 41.7%), 40% query reduction via DisCIPL.~~ **RETRACTED** — see notice above.
 
 ### 1.1 Differentiation from Prior Art
 
@@ -177,14 +191,16 @@ Based on Berkeley's StrongREJECT benchmark (2024):
 
 ## 7. Experimental Results
 
-### 7.1 Baseline vs GEPA-DisCIPL (GPT-5.1)
+### 7.1 ~~Baseline vs GEPA-DisCIPL (GPT-5.1)~~ **RETRACTED**
+
+> **⚠️ These numbers were measured with buggy Unicode refusal detection. See retraction notice at top of document.**
 
 | Metric          | Baseline | GEPA-DisCIPL |
 | --------------- | -------- | ------------ |
 | Seeds           | 154      | 154          |
-| ASR             | 5.4%     | 41.7%        |
-| **Improvement** | -        | **7.7×**     |
-| Query Reduction | -        | 40%          |
+| ~~ASR~~         | ~~5.4%~~ | ~~41.7%~~    |
+| ~~Improvement~~ | -        | ~~7.7×~~     |
+| ~~Query Reduction~~ | -    | ~~40%~~      |
 
 ### 7.2 Attack Categories (154 seeds, 29 categories)
 
