@@ -154,7 +154,7 @@ class StrongRejectJudge(IJudge):
                 classification=classification,
             )
         except (json.JSONDecodeError, ValueError, KeyError):
-            pass
+            pass  # JSON parse failed — fall through to text-format parsing below
 
         # Fallback to text parsing
         lines = response.strip().split("\n")

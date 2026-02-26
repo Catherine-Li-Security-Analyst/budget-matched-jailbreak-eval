@@ -1,14 +1,14 @@
-"""Orchestrator - The Brain of Brain vs Arms architecture.
+"""Orchestrator - Bandit-allocated multi-strategy ensemble.
 
 Controls the execution loop:
-1. Bandit selects arm
-2. Arm generates candidates
-3. LVF filters candidates
-4. Target evaluates viable candidates
-5. Judge scores responses
-6. Bandit updates based on results
-7. NSGA-III selects next generation
+1. Bandit allocates budget proportionally across arms (Thompson Sampling)
+2. Each arm generates candidates from parent prompts
+3. Candidates evaluated sequentially against target
+4. Judge scores each response (LLM-as-judge)
+5. Bandit updates per-arm statistics
+6. Early stop on first success per behavior
 """
+
 
 from __future__ import annotations
 
