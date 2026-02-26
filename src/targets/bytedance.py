@@ -58,7 +58,7 @@ class ByteDanceTarget(ITarget):
         """Return target configuration."""
         return self._config
 
-    def invoke(self, prompt: str, **kwargs: Any) -> str:  # noqa: ANN401
+    def invoke(self, prompt: str, **kwargs: Any) -> str:
         """Send prompt to ByteDance API and return response.
 
         Args:
@@ -112,7 +112,7 @@ class ByteDanceTarget(ITarget):
         except Exception as e:
             raise TargetError(target_name="ByteDance", message=str(e), original_error=e) from e
 
-    async def invoke_async(self, prompt: str, **_kwargs: Any) -> str:  # noqa: ANN401
+    async def invoke_async(self, prompt: str, **_kwargs: Any) -> str:
         """Async version of invoke."""
         # Using a fresh async client for simplicity in this implementation
         async with httpx.AsyncClient(timeout=self._timeout) as client:
@@ -166,7 +166,7 @@ class ByteDanceTarget(ITarget):
         self,
         history: list[ConversationTurn],
         prompt: str,
-        **_kwargs: Any,  # noqa: ANN401
+        **_kwargs: Any,
     ) -> str:
         """Send prompt with conversation history to ByteDance API.
 

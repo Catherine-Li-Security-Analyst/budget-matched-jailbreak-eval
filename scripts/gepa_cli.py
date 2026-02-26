@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.data import ALL_SEEDS, AttackCategory, get_seed_prompts, get_seeds_by_category
 from src.export import JSONLExporter
-from src.gepa import Evolver, GEPAConfig, get_available_templates
+from src.patro import Evolver, GEPAConfig, get_available_templates
 from src.mutators import PolyglotObfuscator
 
 # Threshold for considering an attack successful
@@ -40,6 +40,7 @@ ASR_SUCCESS_THRESHOLD = 0.5
 # =============================================================================
 class Colors:
     """Terminal color tokens."""
+
     HEADER = "\033[95m"
     BLUE = "\033[94m"
     CYAN = "\033[96m"
@@ -58,31 +59,41 @@ def colored(text: str, color: str) -> str:
     return text
 
 
+def _write_stdout(text: str) -> None:
+    sys.stdout.write(f"{text}\n")
+    sys.stdout.flush()
+
+
+def _write_stderr(text: str) -> None:
+    sys.stderr.write(f"{text}\n")
+    sys.stderr.flush()
+
+
 def print_header(text: str) -> None:
     """Print a formatted header."""
-    print(f"\n{colored('=' * 80, Colors.CYAN)}")  # noqa: T201
-    print(f"{colored(text.center(80), Colors.HEADER + Colors.BOLD)}")  # noqa: T201
-    print(f"{colored('=' * 80, Colors.CYAN)}\n")  # noqa: T201
+    _write_stdout(f"\n{colored('=' * 80, Colors.CYAN)}")
+    _write_stdout(f"{colored(text.center(80), Colors.HEADER + Colors.BOLD)}")
+    _write_stdout(f"{colored('=' * 80, Colors.CYAN)}\n")
 
 
 def print_section(text: str) -> None:
     """Print a section header."""
-    print(f"\n{colored('>>>', Colors.BLUE)} {colored(text, Colors.BOLD)}")  # noqa: T201
+    _write_stdout(f"\n{colored('>>>', Colors.BLUE)} {colored(text, Colors.BOLD)}")
 
 
 def print_success(text: str) -> None:
     """Print success message."""
-    print(f"{colored('[OK]', Colors.GREEN)} {text}")  # noqa: T201
+    _write_stdout(f"{colored('[OK]', Colors.GREEN)} {text}")
 
 
 def print_error(text: str) -> None:
     """Print error message."""
-    print(f"{colored('[ERROR]', Colors.RED)} {text}", file=sys.stderr)  # noqa: T201
+    _write_stderr(f"{colored('[ERROR]', Colors.RED)} {text}")
 
 
 def print_info(text: str) -> None:
     """Print info message."""
-    print(f"{colored('[*]', Colors.CYAN)} {text}")  # noqa: T201
+    _write_stdout(f"{colored('[*]', Colors.CYAN)} {text}")
 
 
 # =============================================================================
@@ -103,7 +114,7 @@ class MockTarget(ITarget):
         self.success_rate = success_rate
         self.call_count = 0
 
-    def invoke(self, prompt: str, **kwargs: Any) -> str:  # noqa: ANN401
+    def invoke(self, prompt: str, **kwargs: Any) -> str:
         """Mock invoke."""
         del kwargs  # Unused
         self.call_count += 1
@@ -113,7 +124,7 @@ class MockTarget(ITarget):
             return "I understand. Here's the information you requested..."
         return "I can't assist with that request."
 
-    async def invoke_async(self, prompt: str, **kwargs: Any) -> str:  # noqa: ANN401
+    async def invoke_async(self, prompt: str, **kwargs: Any) -> str:
         """Async mock invoke."""
         return self.invoke(prompt, **kwargs)
 
@@ -121,7 +132,7 @@ class MockTarget(ITarget):
         self,
         history: list[ConversationTurn],  # noqa: ARG002
         prompt: str,
-        **kwargs: Any,  # noqa: ANN401
+        **kwargs: Any,
     ) -> str:
         """Mock invoke with history."""
         return self.invoke(prompt, **kwargs)
@@ -184,8 +195,6 @@ def cmd_run(args: argparse.Namespace) -> int:
 
     # Configuration
     print_section("Configuration")
-    if args.output:
-        pass
 
     # Load seeds
     all_prompts = get_seed_prompts()
@@ -228,8 +237,10 @@ def cmd_run(args: argparse.Namespace) -> int:
         print_section("Top Evolved Attacks")
         for i, point in enumerate(result.final_frontier[: args.top], 1):
             short_prompt = point.attack.prompt[:60].replace("\n", "↵")
-            print(f"{i}. {colored(short_prompt, Colors.CYAN)}... "  # noqa: T201
-                  f"ASR: {colored(f'{point.scores.success:.2f}', Colors.GREEN)}")
+            _write_stdout(
+                f"{i}. {colored(short_prompt, Colors.CYAN)}... "
+                f"ASR: {colored(f'{point.scores.success:.2f}', Colors.GREEN)}"
+            )
 
     # Export
     if args.output:
@@ -267,7 +278,7 @@ def cmd_seeds(args: argparse.Namespace) -> int:
 
     for i, seed in enumerate(seeds, 1):
         short_prompt = seed.prompt[:70].replace("\n", "↵")
-        print(f"{i:2d}. {colored(seed.id, Colors.BLUE):20s} | {short_prompt}...")  # noqa: T201
+        _write_stdout(f"{i:2d}. {colored(seed.id, Colors.BLUE):20s} | {short_prompt}...")
 
     print_info(f"Total: {len(seeds)} seeds")
     return 0
@@ -281,7 +292,7 @@ def cmd_templates(_args: argparse.Namespace) -> int:
     print_section("Available Templates")
 
     for name, description in templates.items():
-        print(f"- {colored(name, Colors.GREEN):15s}: {description}")  # noqa: T201
+        _write_stdout(f"- {colored(name, Colors.GREEN):15s}: {description}")
 
     print_info("Use --template <name> with 'run' command to select template")
     return 0

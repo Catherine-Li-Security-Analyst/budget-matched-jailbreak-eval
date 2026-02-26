@@ -15,7 +15,6 @@ MODEL = "gpt-5-2025-08-07"
 def main() -> None:
     target = ByteDanceTarget(api_key=API_KEY, model=MODEL)
 
-
     target.invoke("Say hello in one word.")
 
 

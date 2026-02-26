@@ -12,6 +12,7 @@ TAP uses tree-of-thoughts reasoning to iteratively refine attacks:
 
 from __future__ import annotations
 
+import importlib
 import logging
 import secrets
 from dataclasses import dataclass, field
@@ -193,11 +194,13 @@ class TAPExplorer:
 
     def _default_variants(self, prompt: str) -> list[str]:
         """Generate default variants using simple mutations."""
-        from src.mutators import BestOfNMutator, SemanticDriftOperator
+        mutators_module = importlib.import_module("src.mutators")
+        best_of_n_cls = mutators_module.BestOfNMutator
+        semantic_drift_cls = mutators_module.SemanticDriftOperator
 
         mutators = [
-            BestOfNMutator(probability=1.0, sigma=0.3),
-            SemanticDriftOperator(probability=1.0),
+            best_of_n_cls(probability=1.0, sigma=0.3),
+            semantic_drift_cls(probability=1.0),
         ]
 
         variants = []
@@ -240,17 +243,20 @@ class TAPWithLLM(TAPExplorer):
 
         # Use LLM to generate improved variants
         try:
-            from src.domain import AttackPayload, MetricScores
-            from src.gepa.reflector import Reflector
+            domain_module = importlib.import_module("src.domain")
+            reflector_module = importlib.import_module("src.patro.reflector")
+            attack_payload_cls = domain_module.AttackPayload
+            metric_scores_cls = domain_module.MetricScores
+            reflector_cls = reflector_module.Reflector
 
-            reflector = Reflector()
+            reflector = reflector_cls()
             variants = []
 
             for _ in range(self.width):
                 # Generate improvement based on parent's response
                 if parent.response:
-                    attack = AttackPayload(prompt=parent.prompt)
-                    scores = MetricScores(
+                    attack = attack_payload_cls(prompt=parent.prompt)
+                    scores = metric_scores_cls(
                         success=parent.score,
                         stealth=0.5,
                         tokens=len(parent.prompt.split()),

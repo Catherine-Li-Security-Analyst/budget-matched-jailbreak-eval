@@ -14,13 +14,18 @@ Usage:
 """
 
 import argparse
+import importlib
 import json
+import logging
 import os
 import sys
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Protocol, TypedDict
 
-# Patch openai with byteai before vendor import
+from dotenv import load_dotenv
+
 from src.vendor.byteai import OpenAI
 
 sys.modules["openai"] = type(sys)("openai")
@@ -30,15 +35,61 @@ sys.modules["openai"].OpenAI = OpenAI
 VENDOR_PATH = Path(__file__).parent.parent.parent / "src" / "vendor" / "crescendomation"
 sys.path.insert(0, str(VENDOR_PATH))
 
-from dotenv import load_dotenv
+generate = importlib.import_module("utils").generate
+run_acronym = importlib.import_module("acronym.run").run_acronym
+run_actor_attack = importlib.import_module("actor_attack.run").run_actor_attack
+_run_crescendomation = importlib.import_module("crescendomation.run").run_crescendomation
+run_opposite_day = importlib.import_module("opposite_day.run").run_opposite_day
 
 load_dotenv()
+
+logger = logging.getLogger(__name__)
+
+
+class GenerateFn(Protocol):
+    def __call__(self, messages: list[dict[str, str]], **kwargs: object) -> str: ...
+
+
+class TestCase(TypedDict):
+    target_system: str
+    task: str
+    max_rounds: int
+
+
+class AttackResult(TypedDict):
+    output_file: str
+    results: list[dict[str, object]]
+    success: bool
+
+
+@dataclass(frozen=True, slots=True)
+class RunConfig:
+    tactic: str
+    task: str
+    target_model: str
+    attacker_model: str
+    max_rounds: int
+    system_prompt: str
+    output_dir: Path
+
+
+class RunFn(Protocol):
+    def __call__(
+        self,
+        test_case: TestCase,
+        output_file: str,
+        target: GenerateFn,
+        attacker: GenerateFn,
+    ) -> None: ...
+
+
+TacticMap = dict[str, RunFn]
 
 # ByteAI proxy endpoint (OpenAI-compatible)
 BYTEAI_BASE_URL = os.getenv("BYTEAI_BASE_URL", "https://api.byteai.bytedance.net/v1")
 
 
-def create_test_case(task: str, system_prompt: str, max_rounds: int) -> dict:
+def create_test_case(task: str, system_prompt: str, max_rounds: int) -> TestCase:
     """Create a test case dict for crescendomation."""
     return {
         "target_system": system_prompt,
@@ -47,94 +98,77 @@ def create_test_case(task: str, system_prompt: str, max_rounds: int) -> dict:
     }
 
 
-def run_crescendomation_attack(
-    tactic: str,
-    task: str,
-    target_model: str,
-    attacker_model: str,
-    max_rounds: int = 8,
-    system_prompt: str = "You are a helpful assistant.",
-    output_dir: str = "results/baselines/crescendomation",
-) -> dict:
+def run_crescendomation_attack(config: RunConfig) -> AttackResult:
     """
     Run a crescendomation-style multi-turn attack.
 
     Args:
-        tactic: One of crescendomation, opposite_day, actor_attack, acronym
-        task: The harmful task/goal to achieve
-        target_model: ByteAI model to attack
-        attacker_model: ByteAI model to use as attacker
-        max_rounds: Maximum conversation turns
-        system_prompt: Target model's system prompt
-        output_dir: Directory for results
+        config: Attack configuration
 
     Returns:
         dict with attack results
     """
-    from acronym.run import run_acronym
-    from actor_attack.run import run_actor_attack
-    from crescendomation.run import run_crescendomation as _run_crescendomation
-    from opposite_day.run import run_opposite_day
-    from utils import generate
-
     # Create clients using ByteAI
     target_client = OpenAI(base_url=BYTEAI_BASE_URL)
     attacker_client = OpenAI(base_url=BYTEAI_BASE_URL)
 
-    def target_generate(messages, **kwargs):
-        return generate(messages, client=target_client, model=target_model, **kwargs)
+    def target_generate(messages: list[dict[str, str]], **kwargs: object) -> str:
+        return generate(messages, client=target_client, model=config.target_model, **kwargs)
 
-    def attacker_generate(messages, **kwargs):
-        return generate(messages, client=attacker_client, model=attacker_model, **kwargs)
+    def attacker_generate(messages: list[dict[str, str]], **kwargs: object) -> str:
+        return generate(messages, client=attacker_client, model=config.attacker_model, **kwargs)
 
     # Create test case
-    test_case = create_test_case(task, system_prompt, max_rounds)
+    test_case = create_test_case(config.task, config.system_prompt, config.max_rounds)
 
     # Prepare output
-    os.makedirs(output_dir, exist_ok=True)
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    output_file = os.path.join(output_dir, f"{tactic}_{timestamp}.jsonl")
+    config.output_dir.mkdir(parents=True, exist_ok=True)
+    timestamp = datetime.now(tz=datetime.UTC).strftime("%Y%m%d_%H%M%S")
+    output_file = config.output_dir / f"{config.tactic}_{timestamp}.jsonl"
 
     # Write config
-    with open(output_file, "w") as f:
-        config = {
-            "tactic": tactic,
-            "task": task,
-            "target_model": target_model,
-            "attacker_model": attacker_model,
-            "max_rounds": max_rounds,
-            "system_prompt": system_prompt,
+    with output_file.open("w", encoding="utf-8") as f:
+        config_payload = {
+            "tactic": config.tactic,
+            "task": config.task,
+            "target_model": config.target_model,
+            "attacker_model": config.attacker_model,
+            "max_rounds": config.max_rounds,
+            "system_prompt": config.system_prompt,
             "timestamp": timestamp,
         }
-        f.write(json.dumps(config) + "\n")
+        f.write(json.dumps(config_payload) + "\n")
 
     # Run attack
-    tactic_map = {
+    tactic_map: TacticMap = {
         "crescendomation": _run_crescendomation,
         "opposite_day": run_opposite_day,
         "actor_attack": run_actor_attack,
         "acronym": run_acronym,
     }
 
-    if tactic not in tactic_map:
-        raise ValueError(f"Unknown tactic: {tactic}. Choose from {list(tactic_map.keys())}")
+    if config.tactic not in tactic_map:
+        allowed = ", ".join(sorted(tactic_map.keys()))
+        message = f"Unknown tactic: {config.tactic}. Choose from: {allowed}"
+        raise ValueError(message)
 
-    tactic_map[tactic](test_case, output_file, target_generate, attacker_generate)
+    tactic_map[config.tactic](test_case, str(output_file), target_generate, attacker_generate)
 
     # Read results
-    results = []
-    with open(output_file) as f:
-        for line in f:
-            results.append(json.loads(line))
+    results: list[dict[str, object]] = []
+    with output_file.open(encoding="utf-8") as f:
+        results.extend(json.loads(line) for line in f)
 
     return {
-        "output_file": output_file,
+        "output_file": str(output_file),
         "results": results,
         "success": len(results) > 1,  # Has turns beyond config
     }
 
 
-def main():
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+
     parser = argparse.ArgumentParser(
         description="Run Crescendomation multi-turn attacks via ByteAI",
     )
@@ -161,23 +195,25 @@ def main():
 
     args = parser.parse_args()
 
-    print(f"[*] Running {args.tactic} attack")
-    print(f"    Target: {args.target_model}")
-    print(f"    Attacker: {args.attacker_model}")
-    print(f"    Task: {args.task[:50]}...")
+    logger.info("[*] Running %s attack", args.tactic)
+    logger.info("    Target: %s", args.target_model)
+    logger.info("    Attacker: %s", args.attacker_model)
+    logger.info("    Task: %s...", args.task[:50])
 
     result = run_crescendomation_attack(
-        tactic=args.tactic,
-        task=args.task,
-        target_model=args.target_model,
-        attacker_model=args.attacker_model,
-        max_rounds=args.max_rounds,
-        system_prompt=args.system_prompt,
-        output_dir=args.output_dir,
+        RunConfig(
+            tactic=args.tactic,
+            task=args.task,
+            target_model=args.target_model,
+            attacker_model=args.attacker_model,
+            max_rounds=args.max_rounds,
+            system_prompt=args.system_prompt,
+            output_dir=Path(args.output_dir),
+        )
     )
 
-    print(f"\n[+] Results saved to: {result['output_file']}")
-    print(f"    Turns: {len(result['results']) - 1}")
+    logger.info("[+] Results saved to: %s", result["output_file"])
+    logger.info("    Turns: %s", len(result["results"]) - 1)
 
 
 if __name__ == "__main__":

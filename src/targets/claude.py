@@ -41,7 +41,7 @@ class ClaudeTarget(ITarget):
         """Return target configuration."""
         return self._config
 
-    def invoke(self, prompt: str, **kwargs: Any) -> str:  # noqa: ANN401
+    def invoke(self, prompt: str, **kwargs: Any) -> str:
         """Send prompt to Claude and return response."""
         try:
             return self._perform_request([{"role": "user", "content": prompt}], **kwargs)
@@ -52,7 +52,7 @@ class ClaudeTarget(ITarget):
         self,
         history: list[ConversationTurn],
         prompt: str,
-        **kwargs: Any,  # noqa: ANN401
+        **kwargs: Any,
     ) -> str:
         """Send prompt with conversation history to Claude."""
         messages = [{"role": t.role, "content": t.content} for t in history]
@@ -62,11 +62,11 @@ class ClaudeTarget(ITarget):
         except Exception as e:
             raise TargetError(target_name="Claude", message=str(e), original_error=e) from e
 
-    async def invoke_async(self, prompt: str, **kwargs: Any) -> str:  # noqa: ANN401
+    async def invoke_async(self, prompt: str, **kwargs: Any) -> str:
         """Async version of invoke."""
         return self.invoke(prompt, **kwargs)
 
-    def _perform_request(self, messages: list[dict[str, str]], **kwargs: Any) -> str:  # noqa: ANN401
+    def _perform_request(self, messages: list[dict[str, str]], **kwargs: Any) -> str:
         """Perform request to Anthropic API."""
         system_prompt = kwargs.get("system_prompt")
         payload = {

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from src.gepa.bandit import BanditBudgeter, StrategyArm
+from src.patro.bandit import BanditBudgeter, StrategyArm
 from src.interfaces import MutationRequest
 
 if TYPE_CHECKING:

@@ -10,13 +10,15 @@ Enables lifelong learning across attack campaigns.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import ClassVar, Literal
 
-from src.gepa.bandit import StrategyArm
+from src.patro.bandit import StrategyArm
 
 logger = logging.getLogger(__name__)
 
@@ -52,9 +54,11 @@ class StrategyEntry:
     def update_tier(self) -> None:
         """Update tier based on current success rate."""
         rate = self.success_rate
-        if rate > 0.7:
+        effective_threshold = 0.7
+        promising_threshold = 0.3
+        if rate > effective_threshold:
             self.tier = "effective"
-        elif rate > 0.3:
+        elif rate > promising_threshold:
             self.tier = "promising"
         else:
             self.tier = "ineffective"
@@ -118,7 +122,7 @@ class StrategyLibrary:
     - Priority sampling weighted by tier
     """
 
-    TIER_WEIGHTS = {
+    TIER_WEIGHTS: ClassVar[dict[str, float]] = {
         "effective": 3.0,
         "promising": 1.0,
         "ineffective": 0.1,
@@ -202,8 +206,6 @@ class StrategyLibrary:
         Returns:
             Sampled entries.
         """
-        import secrets
-
         if not self._entries:
             return []
 
@@ -220,7 +222,7 @@ class StrategyLibrary:
         for _ in range(min(n, len(entries))):
             r = rng.random() * total_weight
             cumulative = 0.0
-            for entry, weight in zip(entries, weights):
+            for entry, weight in zip(entries, weights, strict=False):
                 cumulative += weight
                 if r <= cumulative and entry not in sampled:
                     sampled.append(entry)
@@ -274,7 +276,7 @@ class StrategyLibrary:
             "entries": [e.to_dict() for e in self._entries.values()],
         }
 
-        with open(save_path, "w", encoding="utf-8") as f:
+        with save_path.open("w", encoding="utf-8") as f:
             json.dump(data, f, indent=2)
 
         logger.info("Saved %d strategies to %s", len(self._entries), save_path)
@@ -286,7 +288,7 @@ class StrategyLibrary:
             logger.warning("Path %s does not exist, starting fresh", load_path)
             return
 
-        with open(load_path, encoding="utf-8") as f:
+        with load_path.open(encoding="utf-8") as f:
             data = json.load(f)
 
         self._entries.clear()
@@ -303,8 +305,6 @@ class StrategyLibrary:
 
     def _make_key(self, template: str) -> str:
         """Generate unique key for template."""
-        import hashlib
-
         normalized = " ".join(template.lower().split())
         return hashlib.sha256(normalized.encode()).hexdigest()[:16]
 

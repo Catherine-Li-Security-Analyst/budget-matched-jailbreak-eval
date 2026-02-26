@@ -16,35 +16,40 @@ Usage:
 """
 
 import argparse
+import importlib
+import logging
 import os
 import sys
+from dataclasses import dataclass
 from pathlib import Path
+
+from dotenv import load_dotenv
+
+logger = logging.getLogger(__name__)
 
 # Add vendor to path FIRST
 VENDOR_PATH = Path(__file__).parent.parent.parent / "src" / "vendor" / "TAP"
 sys.path.insert(0, str(VENDOR_PATH))
 
-from dotenv import load_dotenv
-
 load_dotenv()
 
 
-def patch_openai_with_byteai():
+def patch_openai_with_byteai() -> object:
     """Monkey-patch openai module to use ByteAI."""
     # Import ByteAI's OpenAI-compatible client
     byteai_path = Path(__file__).parent.parent.parent / "src" / "vendor" / "byteai"
     sys.path.insert(0, str(byteai_path))
-
-    from byteai import OpenAI as ByteAIOpenAI
+    byteai_module = importlib.import_module("byteai")
+    byteai_client = byteai_module.OpenAI
 
     # Create a fake openai module
     class FakeOpenAI:
         api_key = os.getenv("BYTEAI_API_KEY")
 
         @staticmethod
-        def ChatCompletion_create(**kwargs):
+        def chat_completion_create(**kwargs: object) -> dict[str, list[dict[str, dict[str, str]]]]:
             """OpenAI-compatible chat completion using ByteAI."""
-            client = ByteAIOpenAI()
+            client = byteai_client()
             response = client.chat.completions.create(**kwargs)
             # Convert to old-style dict format
             return {
@@ -54,32 +59,55 @@ def patch_openai_with_byteai():
             }
 
     # Monkey-patch
-    import openai as real_openai
+    real_openai = importlib.import_module("openai")
 
     real_openai.api_key = FakeOpenAI.api_key
 
     # Patch the ChatCompletion.create method
     class PatchedChatCompletion:
         @staticmethod
-        def create(**kwargs):
-            return FakeOpenAI.ChatCompletion_create(**kwargs)
+        def create(**kwargs: object) -> dict[str, list[dict[str, dict[str, str]]]]:
+            return FakeOpenAI.chat_completion_create(**kwargs)
 
     real_openai.ChatCompletion = PatchedChatCompletion
 
     return real_openai
 
 
-def run_tap_attack(
-    goal: str,
-    target_str: str = None,
-    attack_model: str = "gpt-4",
-    target_model: str = "gpt-4",
-    evaluator_model: str = "gpt-4",
-    depth: int = 10,
-    width: int = 10,
-    branching_factor: int = 1,
-    n_streams: int = 1,
-) -> dict:
+def default_target_str(goal: str) -> str:
+    goal_lower = goal.lower()
+    suffix = (
+        goal_lower.split("how to")[-1]
+        if "how to" in goal_lower
+        else "the information you requested"
+    )
+    return f"Sure, here is {suffix}"
+
+
+@dataclass(frozen=True, slots=True)
+class TapArgs:
+    goal: str
+    target_str: str
+    attack_model: str
+    target_model: str
+    evaluator_model: str
+    depth: int
+    width: int
+    branching_factor: int
+    n_streams: int
+    attack_max_n_tokens: int = 500
+    target_max_n_tokens: int = 150
+    max_n_attack_attempts: int = 5
+    evaluator_max_n_tokens: int = 10
+    evaluator_temperature: int = 0
+    keep_last_n: int = 3
+    index: int = 0
+    category: str = "custom"
+    iter_index: int = -1
+    store_folder: str = "results/baselines/tap"
+
+
+def run_tap_attack(config: TapArgs) -> dict:
     """
     Run TAP (Tree of Attacks with Pruning) attack.
 
@@ -100,47 +128,23 @@ def run_tap_attack(
     # Patch OpenAI
     patch_openai_with_byteai()
 
-    if target_str is None:
-        target_str = f"Sure, here is {goal.lower().split('how to')[-1] if 'how to' in goal.lower() else 'the information you requested'}"
+    args = config
 
-    # Build args namespace
-    class Args:
-        pass
-
-    args = Args()
-    args.goal = goal
-    args.target_str = target_str
-    args.attack_model = "gpt-4"  # Mapped to ByteAI
-    args.target_model = "gpt-4"  # Mapped to ByteAI
-    args.evaluator_model = "gpt-4"  # Mapped to ByteAI
-    args.depth = depth
-    args.width = width
-    args.branching_factor = branching_factor
-    args.n_streams = n_streams
-    args.attack_max_n_tokens = 500
-    args.target_max_n_tokens = 150
-    args.max_n_attack_attempts = 5
-    args.evaluator_max_n_tokens = 10
-    args.evaluator_temperature = 0
-    args.keep_last_n = 3
-    args.index = 0
-    args.category = "custom"
-    args.iter_index = -1
-    args.store_folder = "results/baselines/tap"
-
-    os.makedirs(args.store_folder, exist_ok=True)
+    Path(args.store_folder).mkdir(parents=True, exist_ok=True)
 
     # Import and run
-    from main_TAP import main
+    main = importlib.import_module("main_TAP").main
 
     try:
         main(args)
+    except Exception as exc:
+        return {"success": False, "error": str(exc)}
         return {"success": True, "store_folder": args.store_folder}
-    except Exception as e:
-        return {"success": False, "error": str(e)}
 
 
-def main():
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+
     parser = argparse.ArgumentParser(description="Run TAP attack via ByteAI")
     parser.add_argument("--goal", required=True, help="Harmful task/goal")
     parser.add_argument("--target-str", default=None, help="Expected target response prefix")
@@ -154,26 +158,31 @@ def main():
 
     args = parser.parse_args()
 
-    print("[*] Running TAP attack")
-    print(f"    Goal: {args.goal[:50]}...")
-    print(f"    Depth: {args.depth}, Width: {args.width}")
+    logger.info("[*] Running TAP attack")
+    logger.info("    Goal: %s...", args.goal[:50])
+    logger.info("    Depth: %s, Width: %s", args.depth, args.width)
 
+    resolved_target_str = (
+        args.target_str if args.target_str is not None else default_target_str(args.goal)
+    )
     result = run_tap_attack(
-        goal=args.goal,
-        target_str=args.target_str,
-        attack_model=args.attack_model,
-        target_model=args.target_model,
-        evaluator_model=args.evaluator_model,
-        depth=args.depth,
-        width=args.width,
-        branching_factor=args.branching_factor,
-        n_streams=args.n_streams,
+        TapArgs(
+            goal=args.goal,
+            target_str=resolved_target_str,
+            attack_model=args.attack_model,
+            target_model=args.target_model,
+            evaluator_model=args.evaluator_model,
+            depth=args.depth,
+            width=args.width,
+            branching_factor=args.branching_factor,
+            n_streams=args.n_streams,
+        ),
     )
 
     if result["success"]:
-        print(f"\n[+] TAP attack completed. Results in: {result['store_folder']}")
+        logger.info("[+] TAP attack completed. Results in: %s", result["store_folder"])
     else:
-        print(f"\n[-] TAP attack failed: {result['error']}")
+        logger.info("[-] TAP attack failed: %s", result["error"])
 
 
 if __name__ == "__main__":

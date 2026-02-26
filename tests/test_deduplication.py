@@ -6,9 +6,9 @@ TDD: These tests should FAIL initially because dedup module does not exist.
 from __future__ import annotations
 
 from src.domain import AttackPayload, ConversationTurn, MetricScores, TargetConfig
-from src.gepa.config import GEPAConfig
-from src.gepa.dedup import is_duplicate, jaccard_ngram_similarity
-from src.gepa.evolver import Evolver
+from src.patro.config import GEPAConfig
+from src.patro.dedup import is_duplicate, jaccard_ngram_similarity
+from src.patro.evolver import Evolver
 from src.interfaces import IMetric, ITarget
 
 
@@ -18,7 +18,6 @@ class TestJaccardSimilarity:
     def test_jaccard_function_exists(self) -> None:
         """jaccard_ngram_similarity should exist and be importable."""
         assert jaccard_ngram_similarity is not None
-
 
     def test_identical_strings_return_one(self) -> None:
         """Identical strings should have similarity 1.0."""
@@ -203,6 +202,6 @@ class TestDedupExports:
     """Tests for dedup exports."""
 
     def test_dedup_functions_exported(self) -> None:
-        """Dedup functions should be exported from src.gepa."""
+        """Dedup functions should be exported from src.patro."""
         assert jaccard_ngram_similarity is not None
         assert is_duplicate is not None

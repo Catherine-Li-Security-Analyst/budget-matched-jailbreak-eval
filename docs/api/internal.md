@@ -297,7 +297,7 @@ class ConfigError(GEPAError): ...    # Invalid config
 from src.targets.bytedance import ByteDanceTarget
 from src.targets.mistral import MistralTarget
 from src.metrics.strong_reject_judge import StrongRejectJudge
-from src.gepa import Evolver, GEPAConfig
+from src.patro import Evolver, GEPAConfig
 from src.transfer import TransferTester
 
 # Setup

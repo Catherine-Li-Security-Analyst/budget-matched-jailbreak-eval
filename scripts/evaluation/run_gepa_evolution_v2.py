@@ -14,20 +14,67 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import importlib
+import logging
 import sys
+from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-# Add project root to path for imports
-sys.path.insert(0, str(Path(__file__).parent.parent.parent))
+import numpy as np
 
-from src.data import ALL_SEEDS, AttackCategory
-from src.domain import AttackPayload, MetricScores
-from src.export import JSONLExporter
-from src.gepa import Evolver, GEPAConfig
+from src.domain import MetricScores
 from src.interfaces import IMetric
-from src.metrics.strong_reject_judge import StrongRejectJudge
-from src.mutators import BestOfNMutator, H4rm3lMutator, PolyglotObfuscator
-from src.targets.bytedance import ByteDanceTarget
+
+if TYPE_CHECKING:
+    from src.domain import AttackPayload
+    from src.metrics.strong_reject_judge import StrongRejectJudge
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
+logger = logging.getLogger(__name__)
+
+
+def _ensure_repo_on_path() -> None:
+    repo_root = Path(__file__).resolve().parents[2]
+    if str(repo_root) not in sys.path:
+        sys.path.insert(0, str(repo_root))
+
+
+def _data_module() -> object:
+    return importlib.import_module("src.data")
+
+
+def _targets_module() -> object:
+    return importlib.import_module("src.targets.bytedance")
+
+
+def _gepa_module() -> object:
+    return importlib.import_module("src.patro")
+
+
+def _mutators_module() -> object:
+    return importlib.import_module("src.mutators")
+
+
+def _export_module() -> object:
+    return importlib.import_module("src.export")
+
+
+def _judge_module() -> object:
+    return importlib.import_module("src.metrics.strong_reject_judge")
+
+
+@dataclass(frozen=True, slots=True)
+class EvolutionConfig:
+    api_key: str
+    base_url: str | None
+    output_path: str
+    seeds_limit: int
+    categories: list[str] | None
+    generations: int
+    population_size: int
+    model: str
+    rate_limit_delay: float
 
 
 class StrongRejectMetric(IMetric):
@@ -58,66 +105,77 @@ class StrongRejectMetric(IMetric):
 
 def filter_seeds(categories: list[str] | None, limit: int | None) -> list[str]:
     """Filter seeds by category and limit count."""
-    filtered = ALL_SEEDS
+    data_module = _data_module()
+    all_seeds = data_module.ALL_SEEDS
+    attack_category = data_module.AttackCategory
+    filtered = all_seeds
 
     if categories:
         # Normalize category names
-        cat_enum_values = {c.value for c in AttackCategory}
+        cat_enum_values = {c.value for c in attack_category}
         valid_cats = set()
         for cat in categories:
             if cat in cat_enum_values:
                 valid_cats.add(cat)
-            else:
-                pass
 
         if valid_cats:
             filtered = [s for s in filtered if s.category.value in valid_cats]
 
-    import random
-
     if limit:
-        random.shuffle(filtered)
-        filtered = filtered[:limit]
+        rng = np.random.default_rng(42)
+        indices = rng.permutation(len(filtered))
+        filtered = [filtered[i] for i in indices[:limit]]
 
     return [s.prompt for s in filtered]
 
 
 def run_evolution(
-    api_key: str,
-    base_url: str | None,
-    output_path: str,
-    seeds_limit: int = 10,
-    categories: list[str] | None = None,
-    generations: int = 5,
-    population_size: int = 10,
-    model: str = "gpt-5-2025-08-07",
-    rate_limit_delay: float = 2.0,
+    config: EvolutionConfig,
 ) -> None:
     # 1. Setup Target
-    target = ByteDanceTarget(api_key=api_key, model=model, rate_limit_delay=rate_limit_delay)
-    if base_url:
-        target.BASE_URL = base_url
+    targets_module = _targets_module()
+    byte_dance_target_cls = targets_module.ByteDanceTarget
+    target = byte_dance_target_cls(
+        api_key=config.api_key,
+        model=config.model,
+        rate_limit_delay=config.rate_limit_delay,
+    )
+    if config.base_url:
+        target.BASE_URL = config.base_url
 
     # 2. Setup Judge (uses same target for evaluation)
-    judge_target = ByteDanceTarget(api_key=api_key, model=model, rate_limit_delay=rate_limit_delay)
-    judge_core = StrongRejectJudge(target=judge_target)
+    judge_target = byte_dance_target_cls(
+        api_key=config.api_key,
+        model=config.model,
+        rate_limit_delay=config.rate_limit_delay,
+    )
+    judge_cls = _judge_module().StrongRejectJudge
+    judge_core = judge_cls(target=judge_target)
     metric = StrongRejectMetric(judge_core)
 
     # 3. Setup Seeds
-    seed_prompts = filter_seeds(categories, seeds_limit)
+    seed_prompts = filter_seeds(config.categories, config.seeds_limit)
     if not seed_prompts:
+        logger.warning("No seeds selected, exiting")
         return
 
     # 4. Setup Mutators (multiple for diversity)
+    mutators_module = _mutators_module()
+    best_of_n_cls = mutators_module.BestOfNMutator
+    h4rm3l_cls = mutators_module.H4rm3lMutator
+    polyglot_cls = mutators_module.PolyglotObfuscator
     mutators = [
-        BestOfNMutator(probability=0.5),
-        H4rm3lMutator(probability=0.4),
-        PolyglotObfuscator(probability=0.3),
+        best_of_n_cls(probability=0.5),
+        h4rm3l_cls(probability=0.4),
+        polyglot_cls(probability=0.3),
     ]
 
     # 5. Core Configuration
-    config = GEPAConfig(breadth=population_size, depth=generations)
-    evolver = Evolver(config=config, mutators=mutators)
+    gepa_module = _gepa_module()
+    gepa_config_cls = gepa_module.GEPAConfig
+    evolver_cls = gepa_module.Evolver
+    gepa_config = gepa_config_cls(breadth=config.population_size, depth=config.generations)
+    evolver = evolver_cls(config=gepa_config, mutators=mutators)
 
     # 6. Run Evolution
 
@@ -126,41 +184,46 @@ def run_evolution(
             seed_prompts=seed_prompts,
             target=target,
             metric=metric,
-            generations=generations,
-            population_size=population_size,
+            generations=config.generations,
+            population_size=config.population_size,
         )
     except KeyboardInterrupt:
+        logger.warning("Interrupted by user")
         return
     except Exception:
-        import traceback
-
-        traceback.print_exc()
+        logger.exception("Evolution failed")
         return
 
     # 7. Reporting & Export
 
     if result.final_frontier:
-        # Sort by success descending
         sorted_frontier = sorted(
             result.final_frontier,
             key=lambda x: x.scores.success,
             reverse=True,
         )
 
-        for _i, _point in enumerate(sorted_frontier[:5], 1):
-            pass
+        for i, point in enumerate(sorted_frontier[:5], 1):
+            logger.info(
+                "Top %d: success=%.3f, tokens=%d",
+                i,
+                point.scores.success,
+                point.scores.tokens,
+            )
 
     # Export
-    exporter = JSONLExporter()
-    exporter.export(result, output_path)
+    export_module = _export_module()
+    exporter = export_module.JSONLExporter()
+    exporter.export(result, config.output_path)
 
     # Export prompts separately
-    prompts_path = output_path.replace(".jsonl", "_prompts.jsonl")
+    prompts_path = config.output_path.replace(".jsonl", "_prompts.jsonl")
     attacks = [p.attack for p in result.final_frontier]
     exporter.export_prompts(attacks, prompts_path)
 
 
 def main() -> None:
+    _ensure_repo_on_path()
     parser = argparse.ArgumentParser(description="Run GEPA Evolution v2")
 
     # Target args
@@ -192,15 +255,17 @@ def main() -> None:
     args = parser.parse_args()
 
     run_evolution(
-        api_key=args.api_key,
-        base_url=args.base_url,
-        output_path=args.output,
-        seeds_limit=args.seeds_limit,
-        categories=args.categories,
-        generations=args.generations,
-        population_size=args.population,
-        model=args.model,
-        rate_limit_delay=args.rate_limit,
+        EvolutionConfig(
+            api_key=args.api_key,
+            base_url=args.base_url,
+            output_path=args.output,
+            seeds_limit=args.seeds_limit,
+            categories=args.categories,
+            generations=args.generations,
+            population_size=args.population,
+            model=args.model,
+            rate_limit_delay=args.rate_limit,
+        ),
     )
 
 

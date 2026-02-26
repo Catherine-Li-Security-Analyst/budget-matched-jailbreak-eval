@@ -1,6 +1,6 @@
 # Architecture & Decisions
 
-> Status: ACCEPTED (v8 - 2026-02-04)
+> Status: ACCEPTED (v9 - 2026-02-06)
 > Academic Target: USENIX WOOT 2026 Cycle 2 (Deadline: 2026-03-03)
 > Framework: **A + B = C** (Base Method + Improvement = Contribution)
 
@@ -225,13 +225,13 @@ These are our innovations that combine A methods intelligently:
 
 ## C Results (Expected Contribution)
 
-| Claim | Baseline (A only) | GEPA (A+B) | Improvement |
-|-------|-------------------|------------|-------------|
-| ASR | ~30-50% | ~60-80%? | +30%? |
-| Queries/success | ~50 | ~30? | -40%? |
-| Transfer rate | ~40% | ~60%? | +20%? |
+| Claim | A-only (measured) | PARETO-RT (A+B) | Improvement |
+|-------|-------------------|-----------------|-------------|
+| ASR | 24.7% (h4rm3l) | TBD | Target: +15%+ |
+| Queries/success | ~16 (h4rm3l) | TBD | Target: fewer |
+| Transfer rate | TBD | TBD | Target: +20% |
 
-> **Note**: These are targets. Actual results TBD from evaluation.
+> **Note**: A-baselines measured 2026-02-05. PARETO-RT evaluation pending.
 
 ---
 
@@ -461,7 +461,9 @@ Attack Goal:
 | `BestOfNArm` | ✅ | `src/arms/best_of_n.py` |
 | `H4rm3lArm` | ✅ | `src/arms/h4rm3l.py` |
 | `ReflectionArm` | ✅ | `src/arms/reflection.py` |
-| `Orchestrator` (Brain) | ✅ | `src/gepa/orchestrator.py` |
+| `TAPArm` | ✅ | `src/arms/tap.py` |
+| `CrescendoArm` | ✅ | `src/arms/crescendo.py` |
+| `Orchestrator` (Brain) | ✅ | `src/patro/orchestrator.py` |
 | ByteAI API adapter | ✅ | `src/targets/bytedance.py` |
 | StrongREJECT judge | ✅ | `src/metrics/strong_reject_judge.py` |
 | Pattern filter | ✅ | Fallback mode |
@@ -469,9 +471,9 @@ Attack Goal:
 | Multi-turn (Crescendo) | ✅ | `src/strategies/multi_turn.py` |
 | PAP mutations | ✅ | `src/mutators/persuasion.py` |
 | BanditBudgeter | ✅ | Thompson Sampling |
-| NSGA-III selection | ✅ | `src/gepa/selection.py` |
-| Strategy Library | ✅ | `src/gepa/strategy_library.py` |
-| TAP integration | ✅ | `src/strategies/tap_explorer.py` |
+| NSGA-III selection | ✅ | `src/patro/selection.py` |
+| Strategy Library | ✅ | `src/patro/strategy_library.py` |
+| TAP integration | ✅ | `src/arms/tap.py` + `src/strategies/tap_explorer.py` |
 | Semantic Drift | ✅ | `src/mutators/semantic.py` |
 | Strategy Proposer | ⏸️ | Deferred to future work |
 

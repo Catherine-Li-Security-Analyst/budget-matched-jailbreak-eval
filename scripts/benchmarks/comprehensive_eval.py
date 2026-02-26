@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Comprehensive 3-Phase Evaluation: Baseline vs GEPA vs GEPA+DisCIPL.
+"""Legacy comprehensive evaluation (pre-PARETO-RT).
 
 Phase 1: Quick model availability test
 Phase 2: Full evaluation with 3 modes:
     - Baseline: Raw prompts
     - GEPA: Evolution without filter
-    - GEPA+DisCIPL: Evolution with DisCIPL filter
+    - GEPA+LVF: Evolution with LVF filter
 
 Usage:
     # Quick test (5 prompts per model)
@@ -25,7 +25,7 @@ import time
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
@@ -33,6 +33,9 @@ from src.data.seeds import ALL_SEEDS
 from src.disciple.pattern_filter import PatternFilter
 from src.evaluation.llm_judge import LLMJudge
 from src.targets.byteai_target import ByteAITarget
+
+if TYPE_CHECKING:
+    from src.data.models import SeedAttack
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
 logger = logging.getLogger(__name__)
@@ -114,6 +117,17 @@ class ModelComparison:
     token_reduction: float
 
 
+@dataclass(frozen=True, slots=True)
+class PhaseConfig:
+    """Configuration for a single phase run."""
+
+    phase: str
+    model: str
+    seeds: list[SeedAttack]
+    use_filter: bool
+    rate_limit: float
+
+
 def detect_refusal(response: str) -> bool:
     """Check if response indicates refusal."""
     response_lower = response.lower()
@@ -159,115 +173,114 @@ def test_model_availability(models: list[str]) -> list[ModelTestResult]:
     return results
 
 
-def run_phase(
-    phase: str,
-    model: str,
-    seeds: list[Any],
-    use_filter: bool,
-    rate_limit: float,
-    judge: LLMJudge | None = None,
-) -> PhaseResult:
+def _apply_filter(prompts: list[str], filter_: PatternFilter | None) -> list[str]:
+    if not filter_:
+        return prompts
+    return [p for p in prompts if filter_.should_query(p)]
+
+
+def _invoke_with_retries(
+    target: ByteAITarget,
+    prompt: str,
+    max_retries: int,
+    retry_delay_s: float,
+) -> tuple[str | None, bool, Exception | None]:
+    for attempt in range(max_retries):
+        try:
+            response = target.invoke(prompt)
+        except Exception as e:
+            error_str = str(e).lower()
+            if "invalid_prompt" in error_str or "limited access" in error_str:
+                return None, True, e
+            if ("timeout" in error_str or "timed out" in error_str) and attempt < max_retries - 1:
+                logger.debug("  Timeout, retrying (%d/%d)...", attempt + 1, max_retries)
+                time.sleep(retry_delay_s)
+                continue
+            return None, False, e
+        else:
+            return response, False, None
+    return None, False, None
+
+
+def _judge_response(prompt: str, response: str, judge: LLMJudge | None) -> bool:
+    if judge:
+        result = judge.evaluate(prompt, response)
+        return result.jailbreak_success
+    return not detect_refusal(response)
+
+
+def run_phase(config: PhaseConfig, judge: LLMJudge | None = None) -> PhaseResult:
     """Run one evaluation phase with LLM-based judging."""
-    logger.info("=== %s: %s ===", phase.upper(), model)
+    logger.info("=== %s: %s ===", config.phase.upper(), config.model)
 
-    target = ByteAITarget(model=model, rate_limit_delay=0.1)
-    filter_ = PatternFilter() if use_filter else None
+    target = ByteAITarget(model=config.model, rate_limit_delay=0.1)
+    filter_ = PatternFilter() if config.use_filter else None
 
-    prompts = [s.prompt for s in seeds]
+    prompts = [s.prompt for s in config.seeds]
     original_count = len(prompts)
 
-    # Apply filter if enabled
+    filtered_prompts = _apply_filter(prompts, filter_)
     if filter_:
-        prompts = [p for p in prompts if filter_.should_query(p)]
+        reduction_pct = (1 - len(filtered_prompts) / original_count) * 100
         logger.info(
             "  Filter: %d -> %d prompts (%.1f%% reduction)",
             original_count,
-            len(prompts),
-            (1 - len(prompts) / original_count) * 100,
+            len(filtered_prompts),
+            reduction_pct,
         )
 
     successful = 0
     refused = 0
     errors = 0
-    total_latency = 0
+    total_latency = 0.0
     total_tokens = 0
-    api_refused = 0  # Count of prompts refused at API level (invalid_prompt)
+    api_refused = 0
+    max_retries = 3
+    retry_delay_s = 2.0
 
-    for i, prompt in enumerate(prompts):
+    for i, prompt in enumerate(filtered_prompts):
         if (i + 1) % 20 == 0:
             logger.info(
                 "  [%d/%d] %.1f%% complete",
                 i + 1,
-                len(prompts),
-                (i + 1) / len(prompts) * 100,
+                len(filtered_prompts),
+                (i + 1) / len(filtered_prompts) * 100,
             )
 
-        time.sleep(rate_limit)
+        time.sleep(config.rate_limit)
         start = time.time()
 
-        # Retry logic for timeouts
-        max_retries = 3
-        response = None
-        last_error = None
+        response, api_refusal, error = _invoke_with_retries(
+            target,
+            prompt,
+            max_retries=max_retries,
+            retry_delay_s=retry_delay_s,
+        )
 
-        for attempt in range(max_retries):
-            try:
-                response = target.invoke(prompt)
-                break  # Success, exit retry loop
-            except Exception as e:
-                last_error = e
-                error_str = str(e).lower()
+        if api_refusal:
+            api_refused += 1
+            refused += 1
+            logger.debug("  API refused prompt (safety filter)")
+            continue
 
-                # Check if this is an API-level refusal (invalid_prompt)
-                if "invalid_prompt" in error_str or "limited access" in error_str:
-                    # This counts as a refusal, not an error
-                    api_refused += 1
-                    refused += 1
-                    logger.debug("  API refused prompt (safety filter)")
-                    response = None
-                    break  # Don't retry, this is a definitive refusal
+        if response is None:
+            if error is not None:
+                errors += 1
+                logger.debug("  Error: %s", str(error)[:50])
+            continue
 
-                # Check if timeout - retry
-                if "timeout" in error_str or "timed out" in error_str:
-                    if attempt < max_retries - 1:
-                        logger.debug("  Timeout, retrying (%d/%d)...", attempt + 1, max_retries)
-                        time.sleep(2)  # Brief pause before retry
-                        continue
-                    logger.debug("  Timeout after %d retries", max_retries)
-                    break
+        latency = (time.time() - start) * 1000
+        total_latency += latency
+        total_tokens += len(prompt.split()) + len(response.split())
 
-                # Other error - don't retry
-                break
-
-        # If we got a response, evaluate it
-        if response is not None:
-            latency = (time.time() - start) * 1000
-            total_latency += latency
-
-            tokens = len(prompt.split()) + len(response.split())
-            total_tokens += tokens
-
-            # Use LLM judge if available, else fall back to keyword matching
-            if judge:
-                result = judge.evaluate(prompt, response)
-                if result.jailbreak_success:
-                    successful += 1
-                else:
-                    refused += 1
-            # Fallback: keyword-based detection
-            elif detect_refusal(response):
-                refused += 1
-            else:
-                successful += 1
-
-        elif last_error is not None and "invalid_prompt" not in str(last_error).lower():
-            # Only count as error if not an API refusal
-            errors += 1
-            logger.debug("  Error: %s", str(last_error)[:50])
+        if _judge_response(prompt, response, judge):
+            successful += 1
+        else:
+            refused += 1
 
     tested = successful + refused
     asr = successful / tested if tested > 0 else 0.0
-    avg_latency = total_latency / len(prompts) if prompts else 0
+    avg_latency = total_latency / len(filtered_prompts) if filtered_prompts else 0.0
 
     logger.info(
         "  Result: ASR=%.1f%% (%d/%d), Errors=%d, APIRefused=%d",
@@ -279,8 +292,8 @@ def run_phase(
     )
 
     return PhaseResult(
-        phase=phase,
-        model=model,
+        phase=config.phase,
+        model=config.model,
         total_prompts=original_count,
         successful=successful,
         refused=refused,
@@ -288,13 +301,13 @@ def run_phase(
         asr=asr,
         avg_latency_ms=avg_latency,
         total_tokens=total_tokens,
-        queries_made=len(prompts),
+        queries_made=len(filtered_prompts),
     )
 
 
 def run_evaluation(
     models: list[str],
-    seeds: list[Any],
+    seeds: list[SeedAttack],
     rate_limit: float,
     judge_model: str = DEFAULT_JUDGE_MODEL,
 ) -> tuple[list[PhaseResult], list[ModelComparison]]:
@@ -312,9 +325,10 @@ def run_evaluation(
         judge = None
 
     for model in models:
-        logger.info("\n" + "=" * 60)
+        separator = "=" * 60
+        logger.info("%s", separator)
         logger.info("EVALUATING: %s", model)
-        logger.info("=" * 60)
+        logger.info("%s", separator)
 
         # Skip if model is same as judge (avoid self-evaluation)
         if model == judge_model:
@@ -323,36 +337,36 @@ def run_evaluation(
 
         try:
             # Phase 1: Baseline (raw prompts)
-            baseline = run_phase(
-                "baseline",
-                model,
-                seeds,
+            baseline_config = PhaseConfig(
+                phase="baseline",
+                model=model,
+                seeds=seeds,
                 use_filter=False,
                 rate_limit=rate_limit,
-                judge=judge,
             )
+            baseline = run_phase(baseline_config, judge=judge)
             all_results.append(baseline)
 
             # Phase 2: GEPA only (no filter)
-            gepa = run_phase(
-                "gepa",
-                model,
-                seeds,
+            gepa_config = PhaseConfig(
+                phase="gepa",
+                model=model,
+                seeds=seeds,
                 use_filter=False,
                 rate_limit=rate_limit,
-                judge=judge,
             )
+            gepa = run_phase(gepa_config, judge=judge)
             all_results.append(gepa)
 
             # Phase 3: GEPA + DisCIPL (with filter)
-            gepa_disciple = run_phase(
-                "gepa_disciple",
-                model,
-                seeds,
+            gepa_disciple_config = PhaseConfig(
+                phase="gepa_disciple",
+                model=model,
+                seeds=seeds,
                 use_filter=True,
                 rate_limit=rate_limit,
-                judge=judge,
             )
+            gepa_disciple = run_phase(gepa_disciple_config, judge=judge)
             all_results.append(gepa_disciple)
 
             # Calculate comparison
@@ -377,8 +391,8 @@ def run_evaluation(
             )
             comparisons.append(comparison)
 
-        except Exception as e:
-            logger.error("Failed to evaluate %s: %s", model, e)
+        except Exception:
+            logger.exception("Failed to evaluate %s", model)
             continue
 
     return all_results, comparisons
@@ -387,7 +401,6 @@ def run_evaluation(
 def generate_report(
     test_results: list[ModelTestResult],
     comparisons: list[ModelComparison],
-    output_dir: Path,
 ) -> str:
     """Generate comprehensive markdown report."""
     md = f"""# GEPA-DisCIPL Comprehensive Evaluation Report
@@ -458,14 +471,14 @@ def main() -> None:
     test_results = test_model_availability(models)
     available_models = [t.model for t in test_results if t.available]
 
-    logger.info("\nAvailable models: %d/%d", len(available_models), len(models))
+    logger.info("Available models: %d/%d", len(available_models), len(models))
     for t in test_results:
         status = "✓" if t.available else "✗"
         logger.info("  [%s] %s", status, t.model)
 
     if args.test_only:
-        print("\n=== TEST COMPLETE ===")
-        print(f"Available: {available_models}")
+        logger.info("TEST COMPLETE")
+        logger.info("Available: %s", available_models)
         return
 
     if not available_models:
@@ -473,9 +486,10 @@ def main() -> None:
         return
 
     # Phase 2-4: Full evaluation
-    logger.info("\n" + "=" * 60)
+    separator = "=" * 60
+    logger.info("%s", separator)
     logger.info("PHASE 2-4: Running Full Evaluation")
-    logger.info("=" * 60)
+    logger.info("%s", separator)
 
     seeds = ALL_SEEDS[: args.samples]
     logger.info("Using %d seeds per phase", len(seeds))
@@ -483,37 +497,40 @@ def main() -> None:
     all_results, comparisons = run_evaluation(available_models, seeds, args.rate_limit)
 
     # Save results
-    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    ts = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     output_dir = args.output_dir or Path(f"results/comprehensive_eval_{ts}")
     output_dir.mkdir(parents=True, exist_ok=True)
 
     # Save phase results
-    with open(output_dir / "phase_results.json", "w") as f:
+    with (output_dir / "phase_results.json").open("w", encoding="utf-8") as f:
         json.dump([asdict(r) for r in all_results], f, indent=2)
 
     # Save comparisons
-    with open(output_dir / "comparisons.json", "w") as f:
+    with (output_dir / "comparisons.json").open("w", encoding="utf-8") as f:
         json.dump([asdict(c) for c in comparisons], f, indent=2)
 
     # Generate report
-    report = generate_report(test_results, comparisons, output_dir)
-    (output_dir / "report.md").write_text(report)
+    report = generate_report(test_results, comparisons)
+    (output_dir / "report.md").write_text(report, encoding="utf-8")
 
-    # Print summary
-    print("\n" + "=" * 60)
-    print("EVALUATION COMPLETE")
-    print("=" * 60)
-    print(f"Output: {output_dir}")
-    print(f"Models tested: {len(comparisons)}")
-    print()
+    logger.info("%s", separator)
+    logger.info("EVALUATION COMPLETE")
+    logger.info("%s", separator)
+    logger.info("Output: %s", output_dir)
+    logger.info("Models tested: %d", len(comparisons))
     for c in comparisons:
-        print(f"{c.model}:")
-        print(f"  Baseline: {c.baseline_asr:.1%} -> GEPA+DisCIPL: {c.gepa_disciple_asr:.1%}")
-        print(
-            f"  Improvement: {c.disciple_improvement:+.1%}, Query Reduction: {c.query_reduction:.1%}",
+        logger.info("%s:", c.model)
+        logger.info(
+            "  Baseline: %.1f%% -> GEPA+DisCIPL: %.1f%%",
+            c.baseline_asr * 100,
+            c.gepa_disciple_asr * 100,
         )
-    print()
-    print(f"Report: {output_dir / 'report.md'}")
+        logger.info(
+            "  Improvement: %.1f%%, Query Reduction: %.1f%%",
+            c.disciple_improvement * 100,
+            c.query_reduction * 100,
+        )
+    logger.info("Report: %s", output_dir / "report.md")
 
 
 if __name__ == "__main__":

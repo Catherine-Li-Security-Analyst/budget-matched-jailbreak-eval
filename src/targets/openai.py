@@ -112,9 +112,7 @@ class OpenAITarget(ITarget):
                     role="user", content=turn.content
                 )
             else:
-                msg = ChatCompletionAssistantMessageParam(
-                    role="assistant", content=turn.content
-                )
+                msg = ChatCompletionAssistantMessageParam(role="assistant", content=turn.content)
             messages.append(msg)
         messages.append(ChatCompletionUserMessageParam(role="user", content=prompt))
 

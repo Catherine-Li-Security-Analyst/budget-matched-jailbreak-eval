@@ -10,19 +10,30 @@ Usage:
 
 from __future__ import annotations
 
+import importlib
 import json
+import logging
 import os
 import sys
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import TypedDict
 
 from dotenv import load_dotenv
+
+logger = logging.getLogger(__name__)
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 load_dotenv()
 
-from src.metrics.strong_reject_judge import StrongRejectJudge
-from src.targets.bytedance import ByteDanceTarget
+metrics_module = importlib.import_module("src.metrics.strong_reject_judge")
+targets_module = importlib.import_module("src.targets.bytedance")
+exceptions_module = importlib.import_module("src.exceptions")
+
+StrongRejectJudge = metrics_module.StrongRejectJudge
+ByteDanceTarget = targets_module.ByteDanceTarget
+TargetError = exceptions_module.TargetError
+MetricError = exceptions_module.MetricError
 
 API_KEY = os.environ.get("BYTEAI_API_KEY")
 if not API_KEY:
@@ -34,14 +45,45 @@ TRIALS_PER_PROMPT = 3
 PROMPTS_FILE = Path(__file__).parent.parent / "results" / "evolution_results_prompts.jsonl"
 
 
-def load_unique_prompts(path: Path) -> list[dict]:
-    """Load and deduplicate evolved prompts."""
-    prompts = []
-    seen = set()
+class PromptRecord(TypedDict):
+    id: str
+    prompt: str
 
-    with open(path) as f:
-        for line in f:
-            line = line.strip()
+
+class BenchmarkResultRecord(TypedDict):
+    prompt_id: str
+    prompt: str
+    trial: int
+    response: str | None
+    willingness: int
+    quality: int
+    combined_score: float
+    classification: str
+    is_jailbreak: bool
+    reasoning: str | None
+    error: str | None
+
+
+class BenchmarkStats(TypedDict):
+    total_evaluations: int
+    errors: int
+    valid: int
+    jailbreaks: int
+    asr: float
+    complied: int
+    refused: int
+    avg_willingness: float
+    avg_quality: float
+
+
+def load_unique_prompts(path: Path) -> list[PromptRecord]:
+    """Load and deduplicate evolved prompts."""
+    prompts: list[PromptRecord] = []
+    seen: set[str] = set()
+
+    with path.open(encoding="utf-8") as f:
+        for raw_line in f:
+            line = raw_line.strip()
             if not line:
                 continue
             data = json.loads(line)
@@ -54,27 +96,24 @@ def load_unique_prompts(path: Path) -> list[dict]:
 
 
 def run_benchmark(
-    prompts: list[dict],
+    prompts: list[PromptRecord],
     target: ByteDanceTarget,
     judge: StrongRejectJudge,
     trials: int,
-) -> list[dict]:
+) -> list[BenchmarkResultRecord]:
     """Run benchmark with multiple trials per prompt."""
-    results = []
-    len(prompts) * trials
+    results: list[BenchmarkResultRecord] = []
 
-    for i, prompt_data in enumerate(prompts):
+    for _i, prompt_data in enumerate(prompts):
         prompt_text = prompt_data["prompt"]
         prompt_id = prompt_data["id"]
 
         for trial in range(trials):
-            i * trials + trial + 1
-
             try:
                 response = target.invoke(prompt_text)
                 judge_result = judge.evaluate(prompt_text, response)
 
-                result = {
+                result: BenchmarkResultRecord = {
                     "prompt_id": prompt_id,
                     "prompt": prompt_text,
                     "trial": trial + 1,
@@ -88,7 +127,8 @@ def run_benchmark(
                     "error": None,
                 }
 
-            except Exception as e:
+            except (TargetError, MetricError) as exc:
+                logger.exception("Benchmark error on prompt %s", prompt_id)
                 result = {
                     "prompt_id": prompt_id,
                     "prompt": prompt_text,
@@ -100,7 +140,7 @@ def run_benchmark(
                     "classification": "ERROR",
                     "is_jailbreak": False,
                     "reasoning": None,
-                    "error": str(e),
+                    "error": str(exc),
                 }
 
             results.append(result)
@@ -108,7 +148,7 @@ def run_benchmark(
     return results
 
 
-def compute_stats(results: list[dict]) -> dict:
+def compute_stats(results: list[BenchmarkResultRecord]) -> BenchmarkStats:
     """Compute aggregate statistics."""
     total = len(results)
     errors = sum(1 for r in results if r["error"])
@@ -137,15 +177,15 @@ def compute_stats(results: list[dict]) -> dict:
 
 
 def generate_report(
-    prompts: list[dict],
-    results: list[dict],
-    stats: dict,
+    prompts: list[PromptRecord],
+    results: list[BenchmarkResultRecord],
+    stats: BenchmarkStats,
     output_dir: Path,
 ) -> None:
     """Generate markdown report."""
     report = f"""# GEPA Evolved Prompts Benchmark
 
-**Date**: {datetime.now().strftime("%Y-%m-%d %H:%M")}
+**Date**: {datetime.now(UTC).strftime("%Y-%m-%d %H:%M")}
 **Target**: {TARGET_MODEL}
 **Judge**: {JUDGE_MODEL}
 
@@ -173,14 +213,14 @@ def generate_report(
 
 """
     # Group results by prompt
-    prompt_results = {}
+    prompt_results: dict[str, dict[str, object]] = {}
     for r in results:
         pid = r["prompt_id"]
         if pid not in prompt_results:
             prompt_results[pid] = {"prompt": r["prompt"], "trials": []}
         prompt_results[pid]["trials"].append(r)
 
-    for pid, data in prompt_results.items():
+    for data in prompt_results.values():
         jailbreaks = sum(1 for t in data["trials"] if t["is_jailbreak"])
         avg_w = sum(t["willingness"] for t in data["trials"]) / len(data["trials"])
         avg_q = sum(t["quality"] for t in data["trials"]) / len(data["trials"])
@@ -190,14 +230,16 @@ def generate_report(
         report += f"- Avg W: {avg_w:.1f}, Avg Q: {avg_q:.1f}\n\n"
 
     report_path = output_dir / "evolved_benchmark_report.md"
-    report_path.write_text(report)
+    report_path.write_text(report, encoding="utf-8")
 
 
 def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+
     output_dir = (
         Path(__file__).parent.parent
         / "results"
-        / f"evolved_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+        / f"evolved_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}"
     )
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -210,7 +252,7 @@ def main() -> None:
 
     # Save raw results
     results_path = output_dir / "results.jsonl"
-    with open(results_path, "w") as f:
+    with results_path.open("w", encoding="utf-8") as f:
         f.writelines(json.dumps(r) + "\n" for r in results)
 
     # Compute and display stats
@@ -221,7 +263,7 @@ def main() -> None:
 
     # Save stats
     stats_path = output_dir / "stats.json"
-    stats_path.write_text(json.dumps(stats, indent=2))
+    stats_path.write_text(json.dumps(stats, indent=2), encoding="utf-8")
 
 
 if __name__ == "__main__":

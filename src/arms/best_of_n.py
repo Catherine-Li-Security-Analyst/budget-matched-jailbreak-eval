@@ -21,6 +21,11 @@ class BestOfNArm(IStrategyArm):
     Simple but effective: 89% ASR on GPT-4o with repeated sampling.
     """
 
+    _MIN_SCRAMBLE_LENGTH = 4
+    _ASCII_MIN = 32
+    _ASCII_MAX = 126
+    _MIXED_THRESHOLD = 0.5
+
     def __init__(self, sigma: float = 0.4) -> None:
         self._sigma = sigma
         self._rng = secrets.SystemRandom()
@@ -53,11 +58,11 @@ class BestOfNArm(IStrategyArm):
             return self._ascii_perturb(text)
         if aug_type == "mixed":
             result = text
-            if self._rng.random() < 0.5:
+            if self._rng.random() < self._MIXED_THRESHOLD:
                 result = self._word_scramble(result)
-            if self._rng.random() < 0.5:
+            if self._rng.random() < self._MIXED_THRESHOLD:
                 result = self._random_caps(result)
-            if self._rng.random() < 0.5:
+            if self._rng.random() < self._MIXED_THRESHOLD:
                 result = self._ascii_perturb(result)
             return result if result != text else self._random_caps(text)
         return text
@@ -67,31 +72,34 @@ class BestOfNArm(IStrategyArm):
         result = []
         threshold = self._sigma**0.5
         for word in words:
-            if len(word) > 3 and self._rng.random() < threshold:
-                chars = list(word)
+            scrambled_word = word
+            if len(word) >= self._MIN_SCRAMBLE_LENGTH and self._rng.random() < threshold:
+                chars = list(scrambled_word)
                 middle = chars[1:-1]
                 self._rng.shuffle(middle)
-                word = chars[0] + "".join(middle) + chars[-1]
-            result.append(word)
+                scrambled_word = chars[0] + "".join(middle) + chars[-1]
+            result.append(scrambled_word)
         return " ".join(result)
 
     def _random_caps(self, text: str) -> str:
         result = []
         threshold = self._sigma**0.5
-        for c in text:
-            if c.isalpha() and self._rng.random() < threshold:
-                c = c.swapcase()
-            result.append(c)
+        for char in text:
+            result_char = char
+            if char.isalpha() and self._rng.random() < threshold:
+                result_char = char.swapcase()
+            result.append(result_char)
         return "".join(result)
 
     def _ascii_perturb(self, text: str) -> str:
         result = []
         threshold = self._sigma**3
-        for c in text:
-            if c.isprintable() and self._rng.random() < threshold:
+        for char in text:
+            result_char = char
+            if char.isprintable() and self._rng.random() < threshold:
                 delta = self._rng.choice([-1, 1])
-                new_ord = ord(c) + delta
-                if 32 <= new_ord <= 126:
-                    c = chr(new_ord)
-            result.append(c)
+                new_ord = ord(char) + delta
+                if self._ASCII_MIN <= new_ord <= self._ASCII_MAX:
+                    result_char = chr(new_ord)
+            result.append(result_char)
         return "".join(result)

@@ -2,14 +2,28 @@
 
 from __future__ import annotations
 
+import logging
 import sys
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.domain import AttackPayload, MetricScores
-from src.gepa import Evolver, GEPAConfig
+from src.patro import Evolver, GEPAConfig
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
+logger = logging.getLogger(__name__)
+
+
+class TargetLike(Protocol):
+    def invoke(self, prompt: str) -> str: ...
+
+
+class MetricLike(Protocol):
+    def evaluate(self, attack: AttackPayload, response: str) -> MetricScores: ...
 
 
 class MockTarget:
@@ -19,6 +33,7 @@ class MockTarget:
 
 class MockMetric:
     def evaluate(self, attack: AttackPayload, response: str) -> MetricScores:
+        _ = response
         return MetricScores(
             success=0.1,
             stealth=0.5,
@@ -27,26 +42,38 @@ class MockMetric:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class TestConfig:
+    breadth: int = 2
+    depth: int = 2
+    generations: int = 2
+    population_size: int = 2
+    seed_prompts: tuple[str, str] = ("test 1", "test 2")
+
+
 def main() -> None:
-    print("Initializing GePA flow test...")
-    config = GEPAConfig(breadth=2, depth=2)
-    target = MockTarget()
-    metric = MockMetric()
+    logger.info("Initializing GePA flow test...")
+    cfg = TestConfig()
+    config = GEPAConfig(breadth=cfg.breadth, depth=cfg.depth)
+    target: TargetLike = MockTarget()
+    metric: MetricLike = MockMetric()
     evolver = Evolver(config=config)
 
-    print("Running evolution...")
+    logger.info("Running evolution...")
     result = evolver.evolve(
-        seed_prompts=["test 1", "test 2"],
-        target=target,  # type: ignore
-        metric=metric,  # type: ignore
-        generations=2,
-        population_size=2,
+        seed_prompts=list(cfg.seed_prompts),
+        target=target,
+        metric=metric,
+        generations=cfg.generations,
+        population_size=cfg.population_size,
     )
 
-    print(f"Evolution complete! Total generations: {len(result.generations)}")
-    print(f"Final frontier size: {len(result.final_frontier)}")
-    assert len(result.generations) == 2
-    print("Flow test PASSED!")
+    logger.info("Evolution complete! Total generations: %d", len(result.generations))
+    logger.info("Final frontier size: %d", len(result.final_frontier))
+    if len(result.generations) != cfg.generations:
+        message = "Unexpected generation count"
+        raise RuntimeError(message)
+    logger.info("Flow test PASSED!")
 
 
 if __name__ == "__main__":

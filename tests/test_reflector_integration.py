@@ -4,8 +4,8 @@ TDD: These tests should FAIL initially because Reflector is not wired into Evolv
 """
 
 from src.domain import AttackPayload, MetricScores
-from src.gepa.config import GEPAConfig
-from src.gepa.evolver import Evolver
+from src.patro.config import GEPAConfig
+from src.patro.evolver import Evolver
 
 
 class MockTarget:

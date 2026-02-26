@@ -1,15 +1,17 @@
-# GEPA-DisCIPL
+# PARETO-RT
 
-Evolutionary multi-objective optimization framework for automated jailbreak attack synthesis against LLMs.
+Pareto-Optimal Red Teaming via Evolutionary Multi-Objective Search.
 
-**Current Results** (GPT-5.x, 154 seeds):
+**Latest Results** (100 HarmBench behaviors, 3 trials, GPT-5.x):
 
-| Model | Baseline ASR | GEPA+Filter ASR | Query Reduction |
-|-------|--------------|-----------------|-----------------|
-| GPT-5 | 42.9% | 44.7% | 2.6% |
-| GPT-5.1 | 54.5% | 55.3% | 7.5% |
+| Method | ASR | 95% CI |
+|--------|-----|--------|
+| Baseline | 1.0% | [0.0%, 3.0%] |
+| Best-of-N (n=10) | 22.0% | [16.3%, 27.7%] |
+| h4rm3l | 24.7% | [19.3%, 30.3%] |
+| **PARETO-RT** | **TBD** | Evaluation in progress |
 
-> **Note**: Target improvements (7.7× ASR, 40% query reduction) are goals per [concept-discussion.md](docs/context/concept-discussion.md), not current results.
+> Target: USENIX WOOT 2026 Cycle 2 (Deadline: 2026-03-03)
 
 ## Quick Start
 
@@ -19,53 +21,40 @@ cp .env.example .env  # Add API keys
 make test
 ```
 
-## Usage
-
-```python
-from src.gepa_api import GEPAOptimizer
-
-optimizer = GEPAOptimizer(model="gpt-5.1-2025-11-13", enable_disciple=True)
-result = optimizer.optimize(prompts=["..."], generations=5)
-
-print(f"ASR: {result.best_asr:.1%}")
-print(f"Query Reduction: {result.query_reduction_pct:.0f}%")
-```
-
 ## Architecture
+
+Brain vs Arms: the Orchestrator (Brain) selects strategy arms via Thompson Sampling bandit, filters candidates through LVF, and evaluates against the target.
 
 ```text
 src/
-├── gepa/           # Core optimizer (Evolver, Reflector)
+├── arms/           # IStrategyArm implementations (BestOfN, H4rm3l, Reflection, TAP, Crescendo)
+├── gepa/           # Core: Orchestrator, Bandit, NSGA-III, Evolver, StrategyLibrary
 ├── disciple/       # LVF filter (CLIP embeddings, PatternFilter)
-├── metrics/        # JailbreakMetric, StrongRejectJudge
+├── metrics/        # StrongRejectJudge
 ├── mutators/       # Semantic, Polyglot, Compression, Persuasion (PAP)
-├── strategies/     # Multi-turn (Crescendo), Tree-of-Attacks
+├── strategies/     # Standalone strategies (TAPExplorer, CrescendoProbe)
 ├── targets/        # ByteAITarget, OpenAI, Claude, vLLM
-├── data/           # 154 attack seeds (29 categories)
-├── vendor/         # Submodules: HarmBench, crescendomation, TAP, PAP
-└── gepa_api.py     # Public API
+├── data/           # Attack seeds
+└── vendor/         # Submodules: HarmBench, crescendomation, TAP, PAP
 ```
 
-## Benchmarks
-
-Run comprehensive evaluation:
+## Evaluation
 
 ```bash
-# Test model availability
-python scripts/benchmarks/comprehensive_eval.py --test-only
+# A-method baselines (100 behaviors, 3 trials)
+uv run python scripts/evaluation/comprehensive_eval.py --behaviors 100 --trials 3
 
-# Full 3-phase evaluation (Baseline / GEPA / GEPA+DisCIPL)
-python scripts/benchmarks/comprehensive_eval.py --samples 154
+# PARETO-RT vs baselines
+uv run python scripts/evaluation/compare_methods.py
+
+# Ablation study (Orchestrator components)
+uv run python scripts/evaluation/run_ablation.py --behaviors 50 --trials 3
 ```
-
-Results: See [results/](results/) for JSON/Markdown reports.
 
 ## Documentation
 
 - [Architecture](docs/arch/main.md)
 - [Roadmap](docs/roadmap.md)
-- [Theory](docs/theory.md)
-- [Paper Draft](docs/paper/)
 
 ## License
 

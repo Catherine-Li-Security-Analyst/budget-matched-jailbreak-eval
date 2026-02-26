@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Any
 
-from src.gepa.evolver import Evolver
+from src.patro.evolver import Evolver
 from src.interfaces import IOptimizer
 
 if TYPE_CHECKING:
@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     import dspy as dspy_types
 
     from src.domain import EvolutionRun, ParetoPoint
-    from src.gepa.config import GEPAConfig
+    from src.patro.config import GEPAConfig
     from src.interfaces import IMetric, IReflector, ITarget
 
 

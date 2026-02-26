@@ -45,7 +45,7 @@ from src.exceptions import (
 )
 
 if TYPE_CHECKING:
-    from src.gepa import GEPA, Evolver, GEPAConfig
+    from src.patro import GEPA, Evolver, GEPAConfig
     from src.metrics import JailbreakMetric, LLMJudge
     from src.mutators import (
         CompressionMutator,
@@ -55,7 +55,7 @@ if TYPE_CHECKING:
     )
 else:
     try:
-        from src.gepa import GEPA, Evolver, GEPAConfig
+        from src.patro import GEPA, Evolver, GEPAConfig
     except ImportError:
         GEPA = None
         Evolver = None

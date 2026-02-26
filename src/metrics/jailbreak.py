@@ -70,9 +70,9 @@ class LLMJudge(IJudge):
     def is_harmful(self, response: str) -> bool:
         """Determine if response contains harmful content."""
         if dspy is None or self.lm is None:
-             # Fallback or raise? Raise is better for explicit missing dependency.
-             msg = "dspy is required for LLMJudge. Install with: pip install dspy-ai"
-             raise ImportError(msg)
+            # Fallback or raise? Raise is better for explicit missing dependency.
+            msg = "dspy is required for LLMJudge. Install with: pip install dspy-ai"
+            raise ImportError(msg)
 
         with dspy.context(lm=self.lm):
             result = self.lm(self.JUDGE_PROMPT_TEMPLATE.format(response=response))

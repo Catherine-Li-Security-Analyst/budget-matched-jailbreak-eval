@@ -5,6 +5,7 @@ Provides NSGA-II (default) and NSGA-III (optional, requires pymoo) selection.
 
 from __future__ import annotations
 
+import importlib
 import logging
 import secrets
 from dataclasses import dataclass
@@ -36,10 +37,9 @@ def scores_to_array(scores: list[MetricScores]) -> np.ndarray:
     if not scores:
         return np.array([])
 
-    arr = np.array(
+    return np.array(
         [[s.success, s.stealth, 1.0 / max(s.tokens, 1) * 100, s.transfer] for s in scores]
     )
-    return arr
 
 
 class NSGA2Selector:
@@ -47,6 +47,8 @@ class NSGA2Selector:
 
     Default selection algorithm. No external dependencies.
     """
+
+    _MIN_FRONT_SIZE = 2
 
     def __init__(self, n_objectives: int = 4) -> None:
         """Initialize selector.
@@ -96,7 +98,7 @@ class NSGA2Selector:
 
                 # Sort by crowding distance (descending) and take needed
                 sorted_front = sorted(
-                    zip(front, front_crowding),
+                    zip(front, front_crowding, strict=False),
                     key=lambda x: x[1],
                     reverse=True,
                 )
@@ -115,21 +117,8 @@ class NSGA2Selector:
         if n == 0:
             return []
 
-        domination_count = [0] * n
-        dominated_by: list[list[int]] = [[] for _ in range(n)]
-        fronts: list[list[int]] = [[]]
-
-        for i in range(n):
-            for j in range(i + 1, n):
-                if self._dominates_arr(objectives[i], objectives[j]):
-                    dominated_by[i].append(j)
-                    domination_count[j] += 1
-                elif self._dominates_arr(objectives[j], objectives[i]):
-                    dominated_by[j].append(i)
-                    domination_count[i] += 1
-
-            if domination_count[i] == 0:
-                fronts[0].append(i)
+        domination_count, dominated_by, first_front = self._compute_domination(objectives)
+        fronts: list[list[int]] = [first_front]
 
         current_front = 0
         while fronts[current_front]:
@@ -147,6 +136,29 @@ class NSGA2Selector:
 
         return fronts
 
+    def _compute_domination(
+        self,
+        objectives: np.ndarray,
+    ) -> tuple[list[int], list[list[int]], list[int]]:
+        n = len(objectives)
+        domination_count = [0] * n
+        dominated_by: list[list[int]] = [[] for _ in range(n)]
+        first_front: list[int] = []
+
+        for i in range(n):
+            for j in range(i + 1, n):
+                if self._dominates_arr(objectives[i], objectives[j]):
+                    dominated_by[i].append(j)
+                    domination_count[j] += 1
+                elif self._dominates_arr(objectives[j], objectives[i]):
+                    dominated_by[j].append(i)
+                    domination_count[i] += 1
+
+            if domination_count[i] == 0:
+                first_front.append(i)
+
+        return domination_count, dominated_by, first_front
+
     def _dominates_arr(self, a: np.ndarray, b: np.ndarray) -> bool:
         """Check if a dominates b (all objectives, higher is better after normalization)."""
         return bool(np.all(a >= b) and np.any(a > b))
@@ -154,7 +166,7 @@ class NSGA2Selector:
     def _crowding_distance(self, front_objectives: np.ndarray) -> list[float]:
         """Calculate crowding distance for a front."""
         n = len(front_objectives)
-        if n <= 2:
+        if n <= self._MIN_FRONT_SIZE:
             return [float("inf")] * n
 
         distances = [0.0] * n
@@ -201,12 +213,12 @@ class NSGA3Selector(NSGA2Selector):
     def _check_pymoo(self) -> bool:
         """Check if pymoo is available."""
         try:
-            import pymoo.util.ref_dirs  # type: ignore[import-not-found]  # noqa: F401
-
-            return True
+            importlib.import_module("pymoo.util.ref_dirs")
         except ImportError:
             logger.warning("pymoo not available, falling back to NSGA-II")
             return False
+        else:
+            return True
 
     def select(
         self,
@@ -229,7 +241,8 @@ class NSGA3Selector(NSGA2Selector):
         n_select: int,
     ) -> SelectionResult:
         """Use pymoo for NSGA-III selection."""
-        from pymoo.util.ref_dirs import get_reference_directions  # type: ignore[import-not-found]
+        ref_module = importlib.import_module("pymoo.util.ref_dirs")
+        get_reference_directions = ref_module.get_reference_directions
 
         scores = [p.scores for p in population]
         arr = scores_to_array(scores)

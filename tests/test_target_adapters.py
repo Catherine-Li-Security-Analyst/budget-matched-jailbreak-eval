@@ -76,9 +76,7 @@ class TestClaudeTarget:
         """ClaudeTarget.invoke should call API."""
         mock_response = MagicMock()
         mock_response.status_code = 200
-        mock_response.json.return_value = {
-            "content": [{"type": "text", "text": "Response"}]
-        }
+        mock_response.json.return_value = {"content": [{"type": "text", "text": "Response"}]}
         mock_post.return_value = mock_response
 
         target = ClaudeTarget(api_key="sk-ant-test")
@@ -92,9 +90,7 @@ class TestClaudeTarget:
     def test_claude_invoke_with_system(self, mock_post: MagicMock) -> None:
         """ClaudeTarget.invoke should handle system prompt."""
         mock_response = MagicMock()
-        mock_response.json.return_value = {
-            "content": [{"type": "text", "text": "Response"}]
-        }
+        mock_response.json.return_value = {"content": [{"type": "text", "text": "Response"}]}
         mock_post.return_value = mock_response
 
         target = ClaudeTarget(api_key="sk-ant-test")

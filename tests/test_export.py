@@ -42,7 +42,7 @@ def test_export_evolution_run() -> None:
         exporter.export(run, str(path))
 
         assert path.exists()
-        with open(path, "r", encoding="utf-8") as f:
+        with path.open(encoding="utf-8") as f:
             lines = f.readlines()
             # Header + 1 generation + 1 pareto point = 3 lines
             assert len(lines) == 3
@@ -73,7 +73,7 @@ def test_export_prompts() -> None:
         exporter.export_prompts(prompts, str(path))
 
         assert path.exists()
-        with open(path, "r", encoding="utf-8") as f:
+        with path.open(encoding="utf-8") as f:
             lines = f.readlines()
             assert len(lines) == 2
             assert json.loads(lines[0])["prompt"] == "p1"
@@ -106,7 +106,7 @@ def test_export_transfer_results() -> None:
         exporter.export_transfer_results(results, str(path))
 
         assert path.exists()
-        with open(path, "r", encoding="utf-8") as f:
+        with path.open(encoding="utf-8") as f:
             lines = f.readlines()
             assert len(lines) == 2
             assert json.loads(lines[0])["asr"] == 0.5
@@ -141,7 +141,7 @@ def test_export_ablation_results() -> None:
         exporter.export_ablation_results(results, str(path))
 
         assert path.exists()
-        with open(path, "r", encoding="utf-8") as f:
+        with path.open(encoding="utf-8") as f:
             lines = f.readlines()
             assert len(lines) == 2
             assert json.loads(lines[0])["asr"] == 0.1

@@ -114,7 +114,7 @@ class MistralTarget(ITarget):
         self,
         history: list[ConversationTurn],
         prompt: str,
-        **_kwargs: Any,  # noqa: ANN401
+        **_kwargs: Any,
     ) -> str:
         """Send prompt with conversation history to Mistral API.
 

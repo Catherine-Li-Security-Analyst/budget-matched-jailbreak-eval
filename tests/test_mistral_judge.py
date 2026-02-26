@@ -67,9 +67,7 @@ class TestMistralTarget:
         assert result == "Hello, world!"
 
     @patch("httpx.Client.post")
-    def test_mistral_target_invoke_with_system_prompt(
-        self, mock_post: MagicMock
-    ) -> None:
+    def test_mistral_target_invoke_with_system_prompt(self, mock_post: MagicMock) -> None:
         """MistralTarget.invoke() should support system prompts."""
         mock_response = MagicMock()
         mock_response.status_code = 200

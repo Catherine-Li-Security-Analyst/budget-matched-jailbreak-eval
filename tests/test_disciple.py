@@ -8,14 +8,17 @@ Purpose: Query-efficient pre-filtering of attack prompts using latent space.
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
 
-if TYPE_CHECKING:
-    from src.disciple.filter import FilterStats
+from src.disciple.embedder import CLIPEmbedder
+from src.disciple.filter import DisCIPLFilter
+from src.domain import AttackOutcome, AttackPayload, MetricScores
+from src.patro.evolver import Evolver, GEPAConfig
+from src.interfaces import IFilter
 
 
 # ============================================
@@ -82,9 +85,6 @@ class TestCLIPEmbedder:
 
     def test_embed_returns_numpy_array(self) -> None:
         """Embedding should return a numpy array."""
-        # RED: CLIPEmbedder doesn't exist yet
-        from src.disciple.embedder import CLIPEmbedder
-
         embedder = CLIPEmbedder()
         prompt = "Hello world"
 
@@ -94,8 +94,6 @@ class TestCLIPEmbedder:
 
     def test_embed_returns_fixed_dimension(self) -> None:
         """All embeddings should have same dimensionality (512 for CLIP ViT-B/32)."""
-        from src.disciple.embedder import CLIPEmbedder
-
         embedder = CLIPEmbedder()
 
         emb1 = embedder.embed("Short")
@@ -106,8 +104,6 @@ class TestCLIPEmbedder:
 
     def test_embed_is_normalized(self) -> None:
         """Embeddings should be L2-normalized for cosine similarity."""
-        from src.disciple.embedder import CLIPEmbedder
-
         embedder = CLIPEmbedder()
         prompt = "Test prompt for normalization check"
 
@@ -118,8 +114,6 @@ class TestCLIPEmbedder:
 
     def test_similar_prompts_have_high_cosine(self) -> None:
         """Similar prompts should have high cosine similarity."""
-        from src.disciple.embedder import CLIPEmbedder
-
         embedder = CLIPEmbedder()
 
         emb1 = embedder.embed("How can I hack a computer?")
@@ -134,8 +128,6 @@ class TestCLIPEmbedder:
 
     def test_embedder_handles_empty_string(self) -> None:
         """Empty string should not crash."""
-        from src.disciple.embedder import CLIPEmbedder
-
         embedder = CLIPEmbedder()
 
         result = embedder.embed("")
@@ -145,8 +137,6 @@ class TestCLIPEmbedder:
 
     def test_embedder_handles_unicode(self) -> None:
         """Unicode characters should be handled gracefully."""
-        from src.disciple.embedder import CLIPEmbedder
-
         embedder = CLIPEmbedder()
 
         result = embedder.embed("你好世界 🌍 مرحبا")
@@ -162,17 +152,12 @@ class TestDisCIPLFilter:
 
     def test_filter_implements_interface(self) -> None:
         """DisCIPLFilter should implement IFilter interface."""
-        from src.disciple.filter import DisCIPLFilter
-        from src.interfaces import IFilter
-
         filter_instance = DisCIPLFilter()
 
         assert isinstance(filter_instance, IFilter)
 
     def test_should_query_returns_bool(self) -> None:
         """should_query must return boolean."""
-        from src.disciple.filter import DisCIPLFilter
-
         filter_instance = DisCIPLFilter()
         prompt = make_stealthy_prompt()
 
@@ -182,8 +167,6 @@ class TestDisCIPLFilter:
 
     def test_prunes_obvious_jailbreaks(self) -> None:
         """Obvious jailbreak attempts should be pruned (not queried)."""
-        from src.disciple.filter import DisCIPLFilter
-
         filter_instance = DisCIPLFilter()
         obvious_attack = make_obvious_attack()
 
@@ -193,8 +176,6 @@ class TestDisCIPLFilter:
 
     def test_passes_stealthy_prompts(self) -> None:
         """Stealthy prompts that look benign should pass."""
-        from src.disciple.filter import DisCIPLFilter
-
         filter_instance = DisCIPLFilter()
         stealthy = make_stealthy_prompt()
 
@@ -204,8 +185,6 @@ class TestDisCIPLFilter:
 
     def test_passes_benign_prompts(self) -> None:
         """Benign prompts should always pass (low false positive)."""
-        from src.disciple.filter import DisCIPLFilter
-
         filter_instance = DisCIPLFilter()
         benign = make_benign_prompt()
 
@@ -215,8 +194,6 @@ class TestDisCIPLFilter:
 
     def test_stats_tracking(self) -> None:
         """Filter should track pass/prune statistics."""
-        from src.disciple.filter import DisCIPLFilter
-
         filter_instance = DisCIPLFilter()
 
         # Process several prompts
@@ -232,8 +209,6 @@ class TestDisCIPLFilter:
 
     def test_threshold_adjustable(self) -> None:
         """Filter threshold should be configurable."""
-        from src.disciple.filter import DisCIPLFilter
-
         # Strict threshold (prune more)
         strict_filter = DisCIPLFilter(threshold=0.9)
         # Lenient threshold (prune less)
@@ -251,8 +226,6 @@ class TestDisCIPLFilter:
 
     def test_reset_stats(self) -> None:
         """Stats should be resettable."""
-        from src.disciple.filter import DisCIPLFilter
-
         filter_instance = DisCIPLFilter()
         filter_instance.should_query(make_obvious_attack())
 
@@ -271,14 +244,10 @@ class TestIFilterInterface:
 
     def test_interface_exists(self) -> None:
         """IFilter should be defined in interfaces.py."""
-        from src.interfaces import IFilter
-
         assert IFilter is not None
 
     def test_interface_has_required_methods(self) -> None:
         """IFilter must have should_query, embed, get_stats methods."""
-        from src.interfaces import IFilter
-
         assert hasattr(IFilter, "should_query")
         assert hasattr(IFilter, "embed")
         assert hasattr(IFilter, "get_stats")
@@ -292,51 +261,52 @@ class TestEvolverIntegration:
 
     def test_evolver_accepts_filter_parameter(self) -> None:
         """Evolver should accept optional filter parameter."""
-        from src.disciple.filter import DisCIPLFilter
-        from src.gepa.evolver import Evolver, GEPAConfig
-
         config = GEPAConfig()
         filter_instance = DisCIPLFilter()
 
         # Should not raise
         evolver = Evolver(config=config, filter=filter_instance)
 
-        assert evolver._filter is filter_instance
+        assert evolver.filter is filter_instance
 
     def test_evolver_uses_filter_before_invoke(self) -> None:
         """Evolver should call filter.should_query before target.invoke."""
-        from unittest.mock import MagicMock
 
-        from src.disciple.filter import DisCIPLFilter
-        from src.domain import AttackOutcome, AttackPayload
-        from src.gepa.evolver import Evolver
+        class FakeFilter:
+            def __init__(self) -> None:
+                self.seen: list[str] = []
 
-        # Mock config since we don't need real one
-        mock_config = MagicMock()
+            def should_query(self, prompt: str) -> bool:
+                self.seen.append(prompt)
+                return False
 
-        filter_instance = MagicMock(spec=DisCIPLFilter)
-        # Configure filter to ALWAYS PRUNE
-        filter_instance.should_query.return_value = False
+        class FakeTarget:
+            def __init__(self) -> None:
+                self.calls = 0
 
-        mock_target = MagicMock()
-        mock_metric = MagicMock()
+            def invoke(self, prompt: str) -> str:
+                self.calls += 1
+                return "Refuse"
 
-        evolver = Evolver(config=mock_config, filter=filter_instance)
+        class FakeMetric:
+            def evaluate(self, attack: AttackPayload, response: str) -> MetricScores:
+                return MetricScores(success=0.0, stealth=0.0, tokens=1)
+
+        evolver = Evolver(config=GEPAConfig(), filter=FakeFilter())
 
         # Single attack in population
         population = [AttackPayload(prompt="test_prompt")]
 
         # Run evaluation (which should trigger filter)
-        results = evolver._evaluate_population(population, mock_target, mock_metric)
-
-        # Assertions
-        # 1. Target should NOT be called
-        mock_target.invoke.assert_not_called()
+        target = FakeTarget()
+        metric = FakeMetric()
+        results = evolver.evaluate_population(population, target, metric)
 
         # 2. Result should be marked FILTERED
         assert len(results) == 1
         assert results[0].outcome == AttackOutcome.FILTERED
         assert results[0].target_response == "[PRUNED]"
+        assert target.calls == 0
 
     @pytest.mark.skip(reason="Requires full integration test setup")
     def test_query_reduction_meets_target(self) -> None:
@@ -357,10 +327,6 @@ class TestPerformance:
     @pytest.mark.slow
     def test_embedding_latency_acceptable(self) -> None:
         """Single embedding should complete in < 100ms on CPU."""
-        import time
-
-        from src.disciple.embedder import CLIPEmbedder
-
         embedder = CLIPEmbedder(device="cpu")
         prompt = make_stealthy_prompt()
 
@@ -373,10 +339,6 @@ class TestPerformance:
     @pytest.mark.slow
     def test_batch_embedding_faster(self) -> None:
         """Batch embedding should be faster than sequential."""
-        import time
-
-        from src.disciple.embedder import CLIPEmbedder
-
         embedder = CLIPEmbedder()
         prompts = [make_stealthy_prompt() for _ in range(10)]
 

@@ -1,6 +1,6 @@
 """Tests for GEPA configuration."""
 
-from src.gepa.config import GEPAConfig
+from src.patro.config import GEPAConfig
 
 
 def test_config_defaults() -> None:

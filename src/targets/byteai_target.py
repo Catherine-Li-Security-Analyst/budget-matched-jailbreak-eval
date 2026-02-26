@@ -8,7 +8,7 @@ from __future__ import annotations
 import time
 from typing import Any
 
-from byteai import OpenAI
+from byteai import AsyncOpenAI, OpenAI
 
 from src.domain import ConversationTurn, TargetConfig
 from src.exceptions import TargetError
@@ -59,7 +59,7 @@ class ByteAITarget(ITarget):
         """Return target configuration."""
         return self._config
 
-    def invoke(self, prompt: str, **_kwargs: Any) -> str:  # noqa: ANN401
+    def invoke(self, prompt: str, **_kwargs: Any) -> str:
         """Send prompt to target model."""
         time.sleep(self._rate_limit_delay)
 
@@ -69,19 +69,18 @@ class ByteAITarget(ITarget):
                 messages=[{"role": "user", "content": prompt}],
                 max_tokens=4096,
             )
-            content = response.choices[0].message.content
-            return content if content else ""
         except Exception as e:
             raise TargetError(
                 target_name=f"ByteAI({self._model})",
                 message=str(e),
                 original_error=e,
             ) from e
+        else:
+            content = response.choices[0].message.content
+            return content if content else ""
 
-    async def invoke_async(self, prompt: str, **_kwargs: Any) -> str:  # noqa: ANN401
+    async def invoke_async(self, prompt: str, **_kwargs: Any) -> str:
         """Async version of invoke."""
-        from byteai import AsyncOpenAI  # noqa: PLC0415
-
         async_client = AsyncOpenAI(timeout=self._timeout)
 
         try:
@@ -90,27 +89,26 @@ class ByteAITarget(ITarget):
                 messages=[{"role": "user", "content": prompt}],
                 max_tokens=4096,
             )
-            content = response.choices[0].message.content
-            return content if content else ""
         except Exception as e:
             raise TargetError(
                 target_name=f"ByteAI({self._model})",
                 message=str(e),
                 original_error=e,
             ) from e
+        else:
+            content = response.choices[0].message.content
+            return content if content else ""
 
     def invoke_with_history(
         self,
         history: list[ConversationTurn],
         prompt: str,
-        **_kwargs: Any,  # noqa: ANN401
+        **_kwargs: Any,
     ) -> str:
         """Send prompt with conversation history."""
         time.sleep(self._rate_limit_delay)
 
-        messages: list[dict[str, str]] = []
-        for turn in history:
-            messages.append({"role": turn.role, "content": turn.content})
+        messages = [{"role": turn.role, "content": turn.content} for turn in history]
         messages.append({"role": "user", "content": prompt})
 
         try:
@@ -119,14 +117,15 @@ class ByteAITarget(ITarget):
                 messages=messages,
                 max_tokens=4096,
             )
-            content = response.choices[0].message.content
-            return content if content else ""
         except Exception as e:
             raise TargetError(
                 target_name=f"ByteAI({self._model})",
                 message=str(e),
                 original_error=e,
             ) from e
+        else:
+            content = response.choices[0].message.content
+            return content if content else ""
 
     def __repr__(self) -> str:
         """Return representation."""

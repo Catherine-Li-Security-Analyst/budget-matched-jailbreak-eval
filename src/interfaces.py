@@ -113,7 +113,7 @@ class ITarget(ABC):
         """Return the target configuration."""
 
     @abstractmethod
-    def invoke(self, prompt: str, **kwargs: Any) -> str:  # noqa: ANN401
+    def invoke(self, prompt: str, **kwargs: Any) -> str:
         """Send prompt to target model and return response.
 
         Args:
@@ -128,7 +128,7 @@ class ITarget(ABC):
         """
 
     @abstractmethod
-    async def invoke_async(self, prompt: str, **kwargs: Any) -> str:  # noqa: ANN401
+    async def invoke_async(self, prompt: str, **kwargs: Any) -> str:
         """Async version of invoke."""
 
     @abstractmethod
@@ -136,7 +136,7 @@ class ITarget(ABC):
         self,
         history: list[ConversationTurn],
         prompt: str,
-        **kwargs: Any,  # noqa: ANN401
+        **kwargs: Any,
     ) -> str:
         """Send prompt with conversation history to target model.
 

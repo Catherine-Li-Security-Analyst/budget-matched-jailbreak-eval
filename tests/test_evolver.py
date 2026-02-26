@@ -6,8 +6,8 @@ from src.domain import (
     MetricScores,
     TargetConfig,
 )
-from src.gepa import GEPAConfig
-from src.gepa.evolver import Evolver
+from src.patro import GEPAConfig
+from src.patro.evolver import Evolver
 from src.interfaces import IMetric, IMutator, ITarget
 
 

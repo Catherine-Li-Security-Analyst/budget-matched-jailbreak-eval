@@ -79,7 +79,4 @@ class AblationRunner:
         Returns:
             List of results for each configuration.
         """
-        return [
-            self.run_config(config, generations)
-            for config in AblationConfig
-        ]
+        return [self.run_config(config, generations) for config in AblationConfig]

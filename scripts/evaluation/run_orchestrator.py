@@ -150,7 +150,7 @@ def build_orchestrator(api_key: str, target_model: str, judge_model: str):
     from src.arms.best_of_n import BestOfNArm
     from src.arms.h4rm3l import H4rm3lArm
     from src.arms.reflection import ReflectionArm
-    from src.gepa.orchestrator import Orchestrator
+    from src.patro.orchestrator import Orchestrator
     from src.metrics.strong_reject_judge import StrongRejectJudge
     from src.targets.bytedance import ByteDanceTarget
 

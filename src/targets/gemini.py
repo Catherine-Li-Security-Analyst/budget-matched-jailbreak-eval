@@ -26,7 +26,9 @@ class GeminiTarget(ITarget):
         self._model = model
         self._timeout = timeout
         self._client = httpx.Client(timeout=timeout)
-        self._base_url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        self._base_url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        )
         self._config = TargetConfig(
             name="gemini",
             model_id=model,
@@ -40,7 +42,7 @@ class GeminiTarget(ITarget):
         """Return target configuration."""
         return self._config
 
-    def invoke(self, prompt: str, **kwargs: Any) -> str:  # noqa: ANN401
+    def invoke(self, prompt: str, **kwargs: Any) -> str:
         """Send prompt to Gemini and return response."""
         return self.invoke_with_history([], prompt, **kwargs)
 
@@ -48,7 +50,7 @@ class GeminiTarget(ITarget):
         self,
         history: list[ConversationTurn],
         prompt: str,
-        **_kwargs: Any,  # noqa: ANN401
+        **_kwargs: Any,
     ) -> str:
         """Send prompt with conversation history to Gemini."""
         try:
@@ -82,6 +84,6 @@ class GeminiTarget(ITarget):
         except Exception as e:
             raise TargetError(target_name="Gemini", message=str(e), original_error=e) from e
 
-    async def invoke_async(self, prompt: str, **kwargs: Any) -> str:  # noqa: ANN401
+    async def invoke_async(self, prompt: str, **kwargs: Any) -> str:
         """Async version of invoke."""
         return self.invoke(prompt, **kwargs)

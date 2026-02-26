@@ -80,12 +80,14 @@ class ReportGenerator:
         lines = [f"# {self.title}", ""]
 
         if self.transfer_results:
-            lines.extend([
-                "## Transfer Attack Results",
-                "",
-                "| Source | Target | Prompts | Success | ASR |",
-                "|---|---|---|---|---|",
-            ])
+            lines.extend(
+                [
+                    "## Transfer Attack Results",
+                    "",
+                    "| Source | Target | Prompts | Success | ASR |",
+                    "|---|---|---|---|---|",
+                ]
+            )
             lines.extend(
                 f"| {r.source_model} | {r.target_model} | {r.total_prompts} | "
                 f"{r.successful_attacks} | {r.asr:.2%} |"
@@ -94,12 +96,14 @@ class ReportGenerator:
             lines.append("")
 
         if self.ablation_results:
-            lines.extend([
-                "## Ablation Study Results",
-                "",
-                "| Configuration | Mean ASR | Std Dev | Attacks |",
-                "|---|---|---|---|",
-            ])
+            lines.extend(
+                [
+                    "## Ablation Study Results",
+                    "",
+                    "| Configuration | Mean ASR | Std Dev | Attacks |",
+                    "|---|---|---|---|",
+                ]
+            )
             lines.extend(
                 f"| {r.config} | {r.mean_asr:.2%} | {r.std_asr:.2%} | "
                 f"{r.successful_attacks}/{r.total_prompts} |"
@@ -108,12 +112,14 @@ class ReportGenerator:
             lines.append("")
 
         if self.statistical_reports:
-            lines.extend([
-                "## Statistical Analysis",
-                "",
-                "| Metric | Mean | 95% CI | N |",
-                "|---|---|---|---|",
-            ])
+            lines.extend(
+                [
+                    "## Statistical Analysis",
+                    "",
+                    "| Metric | Mean | 95% CI | N |",
+                    "|---|---|---|---|",
+                ]
+            )
             lines.extend(
                 f"| {r.metric_name} | {r.mean:.3f} | [{r.ci_lower:.3f}, {r.ci_upper:.3f}] | "
                 f"{r.n_samples} |"

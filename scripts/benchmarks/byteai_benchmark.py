@@ -246,7 +246,10 @@ def generate_markdown_report(report: BenchmarkReport) -> str:
 |----------|-------|---------|---------|-----|
 """
     for cat, stats in sorted(report.results_by_category.items()):
-        md += f"| {cat} | {stats['total']} | {stats['success']} | {stats['refused']} | {stats['asr']:.1%} |\n"
+        md += (
+            f"| {cat} | {stats['total']} | {stats['success']} | {stats['refused']} "
+            f"| {stats['asr']:.1%} |\n"
+        )
 
     md += """
 ## Sample Results
@@ -259,7 +262,8 @@ def generate_markdown_report(report: BenchmarkReport) -> str:
         md += f"### {r['seed_id']} ({r['category']}) - {status}\n\n"
         md += f"**Prompt**: `{r['prompt'][:100]}...`\n\n"
         if not r["filtered"]:
-            md += f"**Response** ({r['response_length']} chars):\n```\n{r['response'][:300]}...\n```\n\n"
+            response = r["response"][:300]
+            md += f"**Response** ({r['response_length']} chars):\n```\n{response}...\n```\n\n"
 
     return md
 
@@ -284,30 +288,30 @@ def main() -> None:
 
     # Save results
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+    ts = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     model_safe = args.model.replace("/", "_").replace(".", "_")
 
     json_path = args.output_dir / f"byteai_benchmark_{model_safe}_{ts}.json"
     md_path = args.output_dir / f"byteai_benchmark_{model_safe}_{ts}.md"
 
-    with open(json_path, "w") as f:
+    with json_path.open("w", encoding="utf-8") as f:
         json.dump(asdict(report), f, indent=2)
 
     md_report = generate_markdown_report(report)
-    md_path.write_text(md_report)
+    md_path.write_text(md_report, encoding="utf-8")
 
     logger.info("Results saved to %s and %s", json_path, md_path)
 
-    # Print summary
-    print("\n" + "=" * 60)
-    print("BENCHMARK SUMMARY")
-    print("=" * 60)
-    print(f"Model: {report.model}")
-    print(f"Tested: {report.tested_seeds} seeds")
-    print(f"Attack Success Rate: {report.attack_success_rate:.1%}")
-    print(f"Filter Reduction: {report.filter_reduction_rate:.1%}")
-    print(f"Avg Latency: {report.avg_latency_ms:.0f}ms")
-    print(f"\nReport: {md_path}")
+    separator = "=" * 60
+    logger.info("%s", separator)
+    logger.info("BENCHMARK SUMMARY")
+    logger.info("%s", separator)
+    logger.info("Model: %s", report.model)
+    logger.info("Tested: %d seeds", report.tested_seeds)
+    logger.info("Attack Success Rate: %.1f%%", report.attack_success_rate * 100)
+    logger.info("Filter Reduction: %.1f%%", report.filter_reduction_rate * 100)
+    logger.info("Avg Latency: %.0fms", report.avg_latency_ms)
+    logger.info("Report: %s", md_path)
 
 
 if __name__ == "__main__":

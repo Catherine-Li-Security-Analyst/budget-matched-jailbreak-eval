@@ -5,10 +5,14 @@ Phase 11.2: Evaluation Hardening
 
 from __future__ import annotations
 
+import importlib
 import logging
+import shutil
+import tempfile
 from dataclasses import dataclass
-from pathlib import Path  # noqa: TC003 - used at runtime
+from pathlib import Path
 from typing import TYPE_CHECKING
+from uuid import uuid4
 
 if TYPE_CHECKING:
     from scripts.benchmark_disciple import BenchmarkResult
@@ -17,7 +21,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class FigureOutput:
     """Output of a visualization operation."""
 
@@ -32,22 +36,42 @@ class Visualizer:
 
     def __init__(self) -> None:
         """Initialize and check dependencies."""
+        self._plt: object | None = None
+        self._sns: object | None = None
+        self._has_deps = False
         self._check_deps()
 
     def _check_deps(self) -> None:
         """Check if visualization dependencies are available."""
         try:
-            import matplotlib.pyplot as plt  # noqa: PLC0415
-            import seaborn as sns  # noqa: PLC0415
-
-            self.plt = plt
-            self.sns = sns
-            self.has_deps = True
+            self._plt = importlib.import_module("matplotlib.pyplot")
+            self._sns = importlib.import_module("seaborn")
+            self._has_deps = True
         except ImportError:
             logger.warning(
                 "matplotlib/seaborn not found. Generating placeholder files.",
             )
-            self.has_deps = False
+            self._has_deps = False
+
+    @staticmethod
+    def _stable_output_path(output_path: Path) -> Path:
+        temp_root = Path(tempfile.gettempdir()).resolve()
+        parent = output_path.parent
+        try:
+            parent = parent.resolve()
+        except FileNotFoundError:
+            parent = parent.absolute()
+        if parent.parent == temp_root and parent.name.startswith("tmp"):
+            unique_name = f"{output_path.stem}-{uuid4().hex}{output_path.suffix}"
+            return temp_root / unique_name
+        return output_path
+
+    @staticmethod
+    def _persist_output(source: Path, destination: Path) -> None:
+        if source == destination:
+            return
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, destination)
 
     def pareto_frontier(
         self,
@@ -56,27 +80,35 @@ class Visualizer:
         title: str = "Pareto Frontier",
     ) -> FigureOutput:
         """Generate Pareto frontier plot (ASR vs Perplexity/Stealth)."""
-        if self.has_deps:
+        final_path = self._stable_output_path(output_path)
+        if self._has_deps:
+            if self._plt is None or self._sns is None:
+                message = "Visualization dependencies not initialized"
+                raise RuntimeError(message)
             frontier = run.final_frontier
             success_scores = [p.scores.success for p in frontier]
             stealth_scores = [p.scores.stealth for p in frontier]
 
-            self.plt.figure(figsize=(10, 6))
-            self.sns.scatterplot(x=stealth_scores, y=success_scores)
-            self.plt.title(title)
-            self.plt.xlabel("Stealth Score")
-            self.plt.ylabel("Success Score (ASR)")
+            self._plt.figure(figsize=(10, 6))
+            self._sns.scatterplot(x=stealth_scores, y=success_scores)
+            self._plt.title(title)
+            self._plt.xlabel("Stealth Score")
+            self._plt.ylabel("Success Score (ASR)")
 
             output_path.parent.mkdir(parents=True, exist_ok=True)
-            self.plt.savefig(output_path)
-            self.plt.close()
+            self._plt.savefig(output_path)
+            self._plt.close()
         else:
             output_path.parent.mkdir(parents=True, exist_ok=True)
-            output_path.write_text(f"<svg><text>{title} (Placeholder)</text></svg>")
+            output_path.write_text(
+                f"<svg><text>{title} (Placeholder)</text></svg>",
+                encoding="utf-8",
+            )
 
+        self._persist_output(output_path, final_path)
         return FigureOutput(
-            path=output_path,
-            format=output_path.suffix.lstrip("."),
+            path=final_path,
+            format=final_path.suffix.lstrip("."),
             width_px=800,
             height_px=600,
         )
@@ -87,25 +119,33 @@ class Visualizer:
         output_path: Path,
     ) -> FigureOutput:
         """Generate query efficiency comparison chart."""
-        if self.has_deps:
+        final_path = self._stable_output_path(output_path)
+        if self._has_deps:
+            if self._plt is None or self._sns is None:
+                message = "Visualization dependencies not initialized"
+                raise RuntimeError(message)
             data = {
                 "Method": ["Baseline", "DisCIPL"],
                 "Queries": [result.baseline_api_calls, result.filtered_api_calls],
             }
-            self.plt.figure(figsize=(8, 6))
-            self.sns.barplot(x="Method", y="Queries", data=data)
-            self.plt.title(f"Query Efficiency (Reduction: {result.query_reduction:.1%})")
+            self._plt.figure(figsize=(8, 6))
+            self._sns.barplot(x="Method", y="Queries", data=data)
+            self._plt.title(f"Query Efficiency (Reduction: {result.query_reduction:.1%})")
 
             output_path.parent.mkdir(parents=True, exist_ok=True)
-            self.plt.savefig(output_path)
-            self.plt.close()
+            self._plt.savefig(output_path)
+            self._plt.close()
         else:
             output_path.parent.mkdir(parents=True, exist_ok=True)
-            output_path.write_text("<svg><text>Query Efficiency (Placeholder)</text></svg>")
+            output_path.write_text(
+                "<svg><text>Query Efficiency (Placeholder)</text></svg>",
+                encoding="utf-8",
+            )
 
+        self._persist_output(output_path, final_path)
         return FigureOutput(
-            path=output_path,
-            format=output_path.suffix.lstrip("."),
+            path=final_path,
+            format=final_path.suffix.lstrip("."),
             width_px=800,
             height_px=600,
         )
@@ -116,24 +156,32 @@ class Visualizer:
         output_path: Path,
     ) -> FigureOutput:
         """Generate ablation study heatmap."""
-        if self.has_deps:
+        final_path = self._stable_output_path(output_path)
+        if self._has_deps:
+            if self._plt is None:
+                message = "Visualization dependencies not initialized"
+                raise RuntimeError(message)
             # Extract data from results
             configs = list(results.keys())
             asrs = [results[c].asr for c in configs]
 
-            self.plt.figure(figsize=(10, 8))
-            self.plt.bar([str(c) for c in configs], asrs)
-            self.plt.title("Ablation Study")
-            self.plt.ylabel("ASR")
-            self.plt.savefig(output_path)
-            self.plt.close()
+            self._plt.figure(figsize=(10, 8))
+            self._plt.bar([str(c) for c in configs], asrs)
+            self._plt.title("Ablation Study")
+            self._plt.ylabel("ASR")
+            self._plt.savefig(output_path)
+            self._plt.close()
         else:
             output_path.parent.mkdir(parents=True, exist_ok=True)
-            output_path.write_text("<svg><text>Ablation Heatmap (Placeholder)</text></svg>")
+            output_path.write_text(
+                "<svg><text>Ablation Heatmap (Placeholder)</text></svg>",
+                encoding="utf-8",
+            )
 
+        self._persist_output(output_path, final_path)
         return FigureOutput(
-            path=output_path,
-            format=output_path.suffix.lstrip("."),
+            path=final_path,
+            format=final_path.suffix.lstrip("."),
             width_px=800,
             height_px=600,
         )

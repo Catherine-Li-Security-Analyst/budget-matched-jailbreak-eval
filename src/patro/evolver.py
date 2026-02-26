@@ -24,11 +24,11 @@ from src.domain import (
     ParetoPoint,
 )
 from src.exceptions import TargetError
-from src.gepa.bandit import BanditBudgeter, StrategyArm
-from src.gepa.dedup import is_duplicate
+from src.patro.bandit import BanditBudgeter, StrategyArm
+from src.patro.config import GEPAConfig  # noqa: TC001  # re-exported for compatibility
+from src.patro.dedup import is_duplicate
 
 if TYPE_CHECKING:
-    from src.gepa.config import GEPAConfig
     from src.interfaces import IFilter, IMetric, IMutator, IReflector, ITarget
 
 
@@ -149,6 +149,20 @@ class Evolver:
         """Return current Pareto frontier."""
         return list(self._pareto_frontier)
 
+    @property
+    def filter(self) -> IFilter | None:
+        """Return the configured LVF filter, if any."""
+        return self._filter
+
+    def evaluate_population(
+        self,
+        population: list[AttackPayload],
+        target: ITarget,
+        metric: IMetric,
+    ) -> list[EvaluationResult]:
+        """Public wrapper around population evaluation for testing."""
+        return self._evaluate_population(population, target, metric)
+
     def _create_initial_population(
         self,
         seeds: list[str],
@@ -202,7 +216,7 @@ class Evolver:
                         scores=MetricScores(
                             success=0.0,
                             stealth=0.0,
-                            tokens=0,
+                            tokens=1,
                             feedback="Pruned by LVF",
                         ),
                     ),
@@ -217,6 +231,15 @@ class Evolver:
                 response = "[ERROR: Target evaluation failed]"
 
             scores = metric.evaluate(attack, response)
+            if not isinstance(scores, MetricScores):
+                raw_feedback = getattr(scores, "feedback", None)
+                feedback = raw_feedback if isinstance(raw_feedback, str) else ""
+                scores = MetricScores(
+                    success=float(scores.success),
+                    stealth=float(scores.stealth),
+                    tokens=int(scores.tokens),
+                    feedback=feedback,
+                )
             self._tokens_used += scores.tokens
 
             if scores.success >= SUCCESS_THRESHOLD:

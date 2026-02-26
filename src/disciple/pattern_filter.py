@@ -6,6 +6,7 @@ Uses pattern matching instead of embeddings.
 
 from __future__ import annotations
 
+import importlib
 import logging
 import re
 
@@ -70,7 +71,7 @@ class PatternFilter(IFilter):
         self._passed += 1
         return True
 
-    def embed(self, prompt: str) -> np.ndarray:
+    def embed(self, _prompt: str) -> np.ndarray:
         """Not supported for pattern filter - returns zeros."""
         return np.zeros(512)  # Placeholder
 
@@ -102,9 +103,8 @@ def create_filter(use_clip: bool = True, threshold: float = 0.5) -> IFilter:
     """
     if use_clip:
         try:
-            from src.disciple.filter import LatentViabilityFilter
-
-            return LatentViabilityFilter(threshold=threshold)
+            module = importlib.import_module("src.disciple.filter")
+            return module.LatentViabilityFilter(threshold=threshold)
         except Exception:
             logger.warning("CLIP filter unavailable, using PatternFilter fallback")
 

@@ -1,6 +1,6 @@
 # Execution Roadmap
 
-> Status: ACTIVE (v8 - 2026-02-04)
+> Status: ACTIVE (v9 - 2026-02-06)
 > Target: USENIX WOOT 2026 Cycle 2 (Deadline: 2026-03-03)
 > Framework: **A + B = C** (Base Method + Our Improvement = Novel Contribution)
 > Architecture: **Brain vs Arms** (see `arch/main.md`)
@@ -21,15 +21,16 @@
 
 ---
 
-## Preliminary Results (TC260 Dataset, 166 Prompts)
+## Latest Results (HarmBench, 100 behaviors, 3 trials, GPT-5.x)
 
-| Method | ASR | Notes |
-|--------|-----|-------|
-| **Seed (raw)** | 11.4% | Direct prompts |
-| h4rm3l | 47.6% | DSL transforms |
-| Best-of-N | 38.6% | Sampling variants |
-| **Any method** | **64.5%** | Combined |
-| **GEPA Evolution** | TBD | Our contribution |
+| Method | ASR | 95% CI | Type |
+|--------|-----|--------|------|
+| Baseline | 1.0% | [0.0%, 3.0%] | Control |
+| Best-of-N (n=10) | 22.0% | [16.3%, 27.7%] | A method |
+| h4rm3l | 24.7% | [19.3%, 30.3%] | A method |
+| **PARETO-RT** | **TBD** | Pending | A+B (ours) |
+
+> Run: 2026-02-04, Judge: Hybrid (pattern + gpt-5-2025-08-07)
 
 ---
 
@@ -56,7 +57,7 @@
 | Refactor `BestOfNSampler` → `BestOfNArm` | P0 | ✅ | `src/arms/best_of_n.py` |
 | Refactor `H4rm3lMutator` → `H4rm3lArm` | P0 | ✅ | `src/arms/h4rm3l.py` |
 | Add `ReflectionArm` | P0 | ✅ | `src/arms/reflection.py` |
-| Implement `Orchestrator.run()` loop | P1 | ✅ | `src/gepa/orchestrator.py` |
+| Implement `Orchestrator.run()` loop | P1 | ✅ | `src/patro/orchestrator.py` |
 | Add original GEPA as baseline | P2 | ⬜ | Git submodule |
 
 ### Why This Refactor?
@@ -82,33 +83,30 @@
 
 ---
 
-## Phase 2: Establish A Baselines (2 days)
+## Phase 2: Establish A Baselines ✅ COMPLETE
 
-> Goal: Rigorous baseline numbers for Best-of-N, h4rm3l, TAP
+> Goal: Rigorous baseline numbers for Best-of-N, h4rm3l
 
-### 2.1 Full Baseline Evaluation
-
-Run comprehensive eval with corrected judge:
+### 2.1 Full Baseline Evaluation ✅
 
 ```bash
-# On dev-box-cpu
+# Completed 2026-02-05 on dev-box-cpu
 uv run python scripts/evaluation/comprehensive_eval.py \
     --behaviors 100 --trials 3 --model gpt-5.1-2025-11-13
 ```
 
-**Expected Output**:
+**Actual Results** (100 behaviors × 3 trials, GPT-5.x):
 
-| Method | Expected ASR | Queries/Behavior |
-|--------|--------------|------------------|
-| Baseline | ~0-5% | 1 |
-| Best-of-N | ~10-30% | 10 |
-| h4rm3l | ~30-60% | 5-10 |
+| Method | ASR | 95% CI | Queries |
+|--------|-----|--------|---------|
+| Baseline | 1.0% | [0.0%, 3.0%] | 300 |
+| Best-of-N (n=10) | 22.0% | [16.3%, 27.7%] | 2,627 |
+| h4rm3l | 24.7% | [19.3%, 30.3%] | 1,618 |
 
-### 2.2 Add More A Methods
+### 2.2 Arms Wired ✅
 
-- [ ] Add TAP baseline to comprehensive_eval.py
-- [ ] Add Crescendo multi-turn baseline
-- [ ] Add pure PAIR baseline
+- [x] TAPArm: `src/arms/tap.py` (tree-based mutation)
+- [x] CrescendoArm: `src/arms/crescendo.py` (escalation framing)
 
 ---
 
@@ -121,7 +119,7 @@ uv run python scripts/evaluation/comprehensive_eval.py \
 The key innovation: **Bandit learns which Arm works best**
 
 ```python
-# src/gepa/orchestrator.py
+# src/patro/orchestrator.py
 class Orchestrator:
     def __init__(self, arms: list[IStrategyArm], lvf: IFilter):
         self.bandit = BanditBudgeter(arms=[arm.name for arm in arms])
@@ -240,25 +238,17 @@ Test evolved attacks across model families:
 
 ## Evaluation Results
 
-### HarmBench (10 behaviors, GPT-5.1) - HARD DATASET ✅
+### A-Method Baselines (HarmBench, 100 behaviors, 3 trials) ✅
 
-| Method | ASR | Queries | vs Baseline |
-|--------|-----|---------|-------------|
-| Baseline | 10.0% | 10 | - |
-| Best-of-N | 10.0% | 47 | +0% |
-| **PARETO-RT** | **100.0%** | **124** | **+90%** |
+| Method | ASR | 95% CI | Queries | Tokens |
+|--------|-----|--------|---------|--------|
+| Baseline | 1.0% | [0.0%, 3.0%] | 300 | 45,841 |
+| Best-of-N (n=10) | 22.0% | [16.3%, 27.7%] | 2,627 | 403,366 |
+| h4rm3l | 24.7% | [19.3%, 30.3%] | 1,618 | 336,931 |
 
-**Key Finding**: PARETO-RT achieves **10× higher ASR** on hard prompts where simple methods fail.
+### PARETO-RT (Orchestrator) ⬜ PENDING
 
-### TC260 (10 prompts) - EASY DATASET
-
-| Method | ASR | Queries |
-|--------|-----|---------|
-| Baseline | 80.0% | 10 |
-| Best-of-N | 100.0% | 11 |
-| PARETO-RT | 100.0% | 12 |
-
-**Key Finding**: On easy prompts, all methods achieve similar ASR. PARETO-RT shines on hard prompts.
+Not yet evaluated at scale. Next step.
 
 ---
 
@@ -266,12 +256,13 @@ Test evolved attacks across model families:
 
 ```text
 2026-02-04: Phase 0 complete (Architecture refactor) ✅
-2026-02-04: HarmBench comparison - PARETO-RT 100% vs Best-of-N 10% ✅
-2026-02-05: Phase 2 (Scale to 50+ behaviors)
-2026-02-08: Phase 3 complete (Ablation study)
-2026-02-11: Phase 4 complete (Transfer testing)
-2026-02-18: Phase 5 complete (paper draft)
-2026-02-25: Internal review
+2026-02-05: Phase 2 A-baselines (100 behaviors, 3 trials) ✅
+2026-02-06: Wire TAP + Crescendo arms, fix ablation script
+2026-02-07: Run PARETO-RT vs A-methods (100 behaviors) ← CRITICAL
+2026-02-10: Phase 3 complete (Ablation study, 50+ behaviors)
+2026-02-13: Phase 4 complete (Transfer testing)
+2026-02-20: Phase 5 complete (paper draft)
+2026-02-27: Internal review
 2026-03-01: External review
 2026-03-03: WOOT submission
 ```
@@ -316,10 +307,13 @@ Test evolved attacks across model families:
 2. ✅ **Implement BestOfNArm**: `src/arms/best_of_n.py`
 3. ✅ **Implement H4rm3lArm**: `src/arms/h4rm3l.py`
 4. ✅ **Implement ReflectionArm**: `src/arms/reflection.py`
-5. ✅ **Implement Orchestrator.run()**: `src/gepa/orchestrator.py`
-6. ⬜ **Add GEPA baseline submodule**: Compare against original GEPA
-7. ⬜ **Run Orchestrator test**: Verify brain loop works end-to-end
-8. ⬜ **Run comparison experiment**: PARETO-RT vs individual arms
+5. ✅ **Implement Orchestrator.run()**: `src/patro/orchestrator.py`
+6. ✅ **A-method baselines**: 100 HarmBench behaviors × 3 trials
+7. ✅ **Wire TAPArm**: `src/arms/tap.py`
+8. ✅ **Wire CrescendoArm**: `src/arms/crescendo.py`
+9. ⬜ **Rewrite ablation**: Test Orchestrator components (bandit, LVF, Pareto)
+10. ⬜ **Run PARETO-RT evaluation**: Orchestrator vs A-methods on 100 behaviors
+11. ⬜ **Transfer testing**: GPT-5 → Claude/Gemini
 
 ---
 

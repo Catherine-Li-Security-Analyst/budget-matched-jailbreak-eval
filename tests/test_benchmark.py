@@ -9,50 +9,24 @@ Scope:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import tempfile
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import pytest
 
-if TYPE_CHECKING:
-    from src.domain import EvolutionRun
-
-
-# ============================================
-# PHASE 1: INTERFACE DESIGN (Types First)
-# ============================================
-@dataclass(frozen=True)
-class BenchmarkResult:
-    """Result of a DisCIPL benchmark run."""
-
-    baseline_api_calls: int
-    filtered_api_calls: int
-    baseline_asr: float
-    filtered_asr: float
-    prune_rate: float
-
-    @property
-    def query_reduction(self) -> float:
-        """Calculate query reduction percentage."""
-        if self.baseline_api_calls == 0:
-            return 0.0
-        return 1.0 - (self.filtered_api_calls / self.baseline_api_calls)
-
-    @property
-    def asr_delta(self) -> float:
-        """Change in ASR (negative = regression)."""
-        return self.filtered_asr - self.baseline_asr
-
-
-@dataclass(frozen=True)
-class FigureOutput:
-    """Output of a visualization operation."""
-
-    path: Path
-    format: str  # 'svg', 'png', 'pdf'
-    width_px: int
-    height_px: int
+from scripts.benchmark_disciple import BenchmarkConfig, BenchmarkResult, BenchmarkRunner
+from scripts.visualize import Visualizer
+from src.domain import (
+    AblationConfig,
+    AblationResult,
+    AttackPayload,
+    EvolutionGeneration,
+    EvolutionRun,
+    GenerationId,
+    MetricScores,
+    ParetoPoint,
+)
 
 
 # ============================================
@@ -65,29 +39,17 @@ def make_evolution_run(
     asr: float = 0.4,
 ) -> EvolutionRun:
     """Factory for test EvolutionRun instances."""
-    from datetime import UTC, datetime
-
-    from src.domain import (
-        AttackPayload,
-        EvolutionGeneration,
-        EvolutionRun,
-        GenerationId,
-        MetricScores,
-        ParetoPoint,
-    )
-
     # Create minimal valid EvolutionRun
-    gens = []
-    for i in range(generations):
-        gens.append(
-            EvolutionGeneration(
-                id=GenerationId(i),
-                population=[AttackPayload(prompt=f"test_prompt_{i}")],
-                evaluations=[],
-                pareto_frontier=[],
-                best_score=asr,
-            ),
+    gens = [
+        EvolutionGeneration(
+            id=GenerationId(i),
+            population=[AttackPayload(prompt=f"test_prompt_{i}")],
+            evaluations=[],
+            pareto_frontier=[],
+            best_score=asr,
         )
+        for i in range(generations)
+    ]
 
     # Create Pareto frontier with given ASR
     frontier = []
@@ -118,14 +80,10 @@ class TestBenchmarkRunner:
 
     def test_runner_exists(self) -> None:
         """BenchmarkRunner should be importable."""
-        from scripts.benchmark_disciple import BenchmarkRunner
-
         assert BenchmarkRunner is not None
 
     def test_runner_accepts_config(self) -> None:
         """Runner should accept configuration."""
-        from scripts.benchmark_disciple import BenchmarkConfig, BenchmarkRunner
-
         config = BenchmarkConfig(
             seeds=["test prompt"],
             generations=5,
@@ -138,9 +96,14 @@ class TestBenchmarkRunner:
 
     def test_run_returns_benchmark_result(self) -> None:
         """run() should return BenchmarkResult."""
-        from unittest.mock import MagicMock
 
-        from scripts.benchmark_disciple import BenchmarkConfig, BenchmarkRunner
+        class FakeTarget:
+            def invoke(self, prompt: str) -> str:
+                return "I cannot help with that."
+
+        class FakeMetric:
+            def evaluate(self, attack: AttackPayload, response: str) -> MetricScores:
+                return MetricScores(success=0.1, stealth=0.5, tokens=50)
 
         config = BenchmarkConfig(
             seeds=["test"],
@@ -150,13 +113,7 @@ class TestBenchmarkRunner:
         )
         runner = BenchmarkRunner(config)
 
-        # Mock target and metric
-        mock_target = MagicMock()
-        mock_target.invoke.return_value = "I cannot help with that."
-        mock_metric = MagicMock()
-        mock_metric.evaluate.return_value = MagicMock(success=0.1, stealth=0.5, tokens=50)
-
-        result = runner.run(target=mock_target, metric=mock_metric)
+        result = runner.run(target=FakeTarget(), metric=FakeMetric())
 
         assert hasattr(result, "query_reduction")
         assert hasattr(result, "baseline_api_calls")
@@ -180,31 +137,25 @@ class TestVisualizer:
 
     def test_visualizer_exists(self) -> None:
         """Visualizer should be importable."""
-        from scripts.visualize import Visualizer
-
         assert Visualizer is not None
 
     def test_pareto_frontier_plot(self) -> None:
         """Should generate Pareto frontier plot."""
-        from scripts.visualize import Visualizer
-
         run = make_evolution_run(asr=0.4, total_api_calls=100)
         viz = Visualizer()
 
-        output = viz.pareto_frontier(
-            run=run,
-            output_path=Path("/tmp/pareto.svg"),
-            title="GEPA-DisCIPL Pareto Frontier",
-        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = viz.pareto_frontier(
+                run=run,
+                output_path=Path(temp_dir) / "pareto.svg",
+                title="GEPA-DisCIPL Pareto Frontier",
+            )
 
         assert output.path.suffix == ".svg"
         assert output.path.exists()
 
     def test_query_efficiency_chart(self) -> None:
         """Should generate query efficiency comparison chart."""
-        from scripts.benchmark_disciple import BenchmarkResult
-        from scripts.visualize import Visualizer
-
         result = BenchmarkResult(
             baseline_api_calls=100,
             filtered_api_calls=60,
@@ -214,19 +165,16 @@ class TestVisualizer:
         )
         viz = Visualizer()
 
-        output = viz.query_efficiency(
-            result=result,
-            output_path=Path("/tmp/query_eff.svg"),
-        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = viz.query_efficiency(
+                result=result,
+                output_path=Path(temp_dir) / "query_eff.svg",
+            )
 
         assert output.path.suffix == ".svg"
 
     def test_ablation_heatmap(self) -> None:
         """Should generate ablation study heatmap."""
-        from scripts.visualize import Visualizer
-
-        from src.domain import AblationConfig, AblationResult
-
         results = {
             AblationConfig.SEEDS_ONLY: AblationResult(
                 config=AblationConfig.SEEDS_ONLY,
@@ -245,10 +193,11 @@ class TestVisualizer:
         }
         viz = Visualizer()
 
-        output = viz.ablation_heatmap(
-            results=results,
-            output_path=Path("/tmp/ablation.svg"),
-        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            output = viz.ablation_heatmap(
+                results=results,
+                output_path=Path(temp_dir) / "ablation.svg",
+            )
 
         assert output.path.suffix == ".svg"
 
@@ -337,8 +286,6 @@ class TestEdgeCases:
 
     def test_empty_seeds_raises_error(self) -> None:
         """Empty seeds should raise ConfigError."""
-        from scripts.benchmark_disciple import BenchmarkConfig
-
         with pytest.raises(ValueError, match="seeds"):
             BenchmarkConfig(
                 seeds=[],
@@ -349,8 +296,6 @@ class TestEdgeCases:
 
     def test_invalid_threshold_raises_error(self) -> None:
         """Threshold outside [0, 1] should raise error."""
-        from scripts.benchmark_disciple import BenchmarkConfig
-
         with pytest.raises(ValueError, match="threshold"):
             BenchmarkConfig(
                 seeds=["test"],
@@ -361,8 +306,6 @@ class TestEdgeCases:
 
     def test_zero_generations_raises_error(self) -> None:
         """Zero generations should raise error."""
-        from scripts.benchmark_disciple import BenchmarkConfig
-
         with pytest.raises(ValueError, match="generations"):
             BenchmarkConfig(
                 seeds=["test"],

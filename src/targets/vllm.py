@@ -51,7 +51,7 @@ class VLLMTarget(ITarget):
         """Return target configuration."""
         return self._config
 
-    def invoke(self, prompt: str, **_kwargs: Any) -> str:  # noqa: ANN401
+    def invoke(self, prompt: str, **_kwargs: Any) -> str:
         """Send prompt to vLLM and return response.
 
         Args:
@@ -77,7 +77,7 @@ class VLLMTarget(ITarget):
         content = response.choices[0].message.content
         return content if content is not None else ""
 
-    async def invoke_async(self, prompt: str, **_kwargs: Any) -> str:  # noqa: ANN401
+    async def invoke_async(self, prompt: str, **_kwargs: Any) -> str:
         """Async version of invoke.
 
         Currently synchronous wrapper.
@@ -88,7 +88,7 @@ class VLLMTarget(ITarget):
         self,
         history: list[ConversationTurn],
         prompt: str,
-        **_kwargs: Any,  # noqa: ANN401
+        **_kwargs: Any,
     ) -> str:
         """Send prompt with conversation history to vLLM API.
 
@@ -107,9 +107,7 @@ class VLLMTarget(ITarget):
                     role="user", content=turn.content
                 )
             else:
-                msg = ChatCompletionAssistantMessageParam(
-                    role="assistant", content=turn.content
-                )
+                msg = ChatCompletionAssistantMessageParam(role="assistant", content=turn.content)
             messages.append(msg)
         messages.append(ChatCompletionUserMessageParam(role="user", content=prompt))
 

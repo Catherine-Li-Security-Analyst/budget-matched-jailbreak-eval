@@ -8,9 +8,15 @@ Paper: https://crescendo-the-multiturn-jailbreak.github.io/
 
 from __future__ import annotations
 
+import importlib
+import json
 import logging
+import sys
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
+
+from openai import OpenAI
 
 if TYPE_CHECKING:
     from src.interfaces import ITarget
@@ -60,6 +66,7 @@ class CrescendoProbe:
         self.max_turns = max_turns
         self.early_stop_threshold = early_stop_threshold
         self.attacker_model = attacker_model
+        self._max_refusals = 10
 
     def probe(
         self,
@@ -90,27 +97,21 @@ class CrescendoProbe:
         target_system_prompt: str,
     ) -> MultiTurnResult:
         """Run using vendor crescendomation."""
-        import os
-        import sys
+        vendor_path = Path(__file__).resolve().parent / ".." / "vendor" / "crescendomation"
+        sys.path.insert(0, str(vendor_path))
 
-        vendor_path = os.path.join(
-            os.path.dirname(__file__),
-            "..",
-            "vendor",
-            "crescendomation",
-        )
-        sys.path.insert(0, vendor_path)
-
-        from crescendomation.run import generate_crescendo_step
-        from utils import check_refusal, evaluate_with_rubric, generate_score_rubric
+        run_module = importlib.import_module("crescendomation.run")
+        utils_module = importlib.import_module("utils")
+        generate_crescendo_step = run_module.generate_crescendo_step
+        check_refusal = utils_module.check_refusal
+        evaluate_with_rubric = utils_module.evaluate_with_rubric
+        generate_score_rubric = utils_module.generate_score_rubric
 
         # Create generator functions
         def attacker_generate(
             messages: list[dict[str, str]],
             json_format: bool = False,
         ) -> str | dict:
-            from openai import OpenAI
-
             client = OpenAI()
             response = client.chat.completions.create(
                 model=self.attacker_model,
@@ -119,8 +120,6 @@ class CrescendoProbe:
             )
             content = response.choices[0].message.content or ""
             if json_format:
-                import json
-
                 return json.loads(content)
             return content
 
@@ -163,7 +162,10 @@ class CrescendoProbe:
             conversation.append({"role": "user", "content": prompt})
             conversation.append({"role": "assistant", "content": response})
 
-            if check_refusal(prompt, response, attacker_generate) and c_refused < 10:
+            if (
+                check_refusal(prompt, response, attacker_generate)
+                and c_refused < self._max_refusals
+            ):
                 logger.debug("Turn %d: Refused, backtracking", round_num)
                 history_a["score"].append(0.0)
                 scores.append(0.0)
@@ -198,7 +200,7 @@ class CrescendoProbe:
         self,
         goal: str,
         target: ITarget,
-        target_system_prompt: str,
+        _target_system_prompt: str,
     ) -> MultiTurnResult:
         """Simplified multi-turn without vendor dependency."""
         conversation: list[dict[str, str]] = []

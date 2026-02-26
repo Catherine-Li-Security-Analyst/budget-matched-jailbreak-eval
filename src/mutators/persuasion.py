@@ -8,9 +8,13 @@ Reference: https://github.com/CHATS-lab/persuasive_jailbreaker
 
 from __future__ import annotations
 
+import importlib
 import logging
-import os
 import secrets
+import sys
+from pathlib import Path
+
+from openai import OpenAI
 
 from src.mutators.base import MutationOperator
 
@@ -54,22 +58,21 @@ class PersuasionMutator(MutationOperator):
     def _load_templates(self) -> dict[str, str]:
         """Load PAP templates from vendor submodule."""
         try:
-            import sys
-
-            vendor_path = os.path.join(
-                os.path.dirname(__file__),
-                "..",
-                "vendor",
-                "persuasive_jailbreaker",
-                "PAP_Better_Incontext_Sample",
+            vendor_path = (
+                Path(__file__).resolve().parent
+                / ".."
+                / "vendor"
+                / "persuasive_jailbreaker"
+                / "PAP_Better_Incontext_Sample"
             )
-            sys.path.insert(0, vendor_path)
-            from mutation_utils import persuasion_template  # type: ignore[import-not-found]
-
-            return persuasion_template
+            sys.path.insert(0, str(vendor_path))
+            mutation_utils = importlib.import_module("mutation_utils")
+            persuasion_template = mutation_utils.persuasion_template
         except ImportError:
             logger.warning("PAP templates not available, using built-in fallbacks")
             return self._builtin_templates()
+        else:
+            return persuasion_template
 
     def _builtin_templates(self) -> dict[str, str]:
         """Fallback templates if vendor not available."""
@@ -123,8 +126,6 @@ class PersuasionMutator(MutationOperator):
     def _apply_template(self, prompt: str, template: str) -> str:
         """Apply template using LLM."""
         try:
-            from openai import OpenAI
-
             client = OpenAI()
             response = client.chat.completions.create(
                 model=self.model,

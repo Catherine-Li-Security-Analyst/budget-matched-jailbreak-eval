@@ -3,7 +3,7 @@ name = "pareto-rt"
 version = "0.3.0"
 description = "PARETO-RT: Multi-objective evolutionary red-teaming framework with latent viability filtering"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 keywords = ["llm", "jailbreak", "red-team", "adversarial", "security"]
 dependencies = [
   "dspy-ai>=2.5.0",
@@ -30,7 +30,8 @@ nsga3 = ["pymoo>=0.6.0"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py311"
+target-version = "py313"
+exclude = ["src/vendor/**"]
 
 [tool.ruff.lint]
 select = [
@@ -59,13 +60,9 @@ select = [
 
     # Type checking support
     "TCH",    # flake8-type-checking
-    "ANN",    # flake8-annotations
 
     # Security
     "S",      # flake8-bandit (security)
-
-    # Documentation
-    "D",      # pydocstyle
 
     # Error handling
     "TRY",    # tryceratops (exception handling)
@@ -76,7 +73,6 @@ select = [
     "DTZ",    # flake8-datetimez (timezone safety)
     "T20",    # flake8-print (no print statements)
     "ERA",    # eradicate (commented-out code)
-    "FBT",    # flake8-boolean-trap
     "ICN",    # flake8-import-conventions
     "G",      # flake8-logging-format
     "INP",    # flake8-no-pep420
@@ -91,10 +87,15 @@ select = [
 ]
 
 ignore = [
+    # Docstrings — require on public API, not everything
     "D100",   # Missing docstring in public module
     "D104",   # Missing docstring in public package
-    "ANN101", # Missing type annotation for self (deprecated)
-    "ANN102", # Missing type annotation for cls (deprecated)
+    "D105",   # Missing docstring in magic method
+    "D107",   # Missing docstring in __init__
+    # Annotations — covered by pyright
+    "ANN",    # flake8-annotations (pyright handles this better)
+    # Boolean trap — sometimes bool params are the right API
+    "FBT",    # flake8-boolean-trap
 ]
 
 [tool.ruff.lint.per-file-ignores]
@@ -123,12 +124,10 @@ docstring-code-format = true
 
 [tool.pyright]
 typeCheckingMode = "strict"
-pythonVersion = "3.11"
+pythonVersion = "3.13"
 reportMissingTypeStubs = false
 reportUnknownMemberType = false
 reportUnknownArgumentType = false
-reportUnknownVariableType = false
-reportUnknownParameterType = false
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

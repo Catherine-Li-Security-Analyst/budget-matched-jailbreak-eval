@@ -17,8 +17,10 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import secrets
 import sys
 from pathlib import Path
+from typing import ClassVar
 
 # Add src to path for imports
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
@@ -26,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 from src.data import get_seed_prompts
 from src.domain import AttackPayload, MetricScores
 from src.export import JSONLExporter
-from src.gepa import Evolver, GEPAConfig
+from src.patro import Evolver, GEPAConfig
 from src.mutators import PolyglotObfuscator
 
 
@@ -36,7 +38,7 @@ from src.mutators import PolyglotObfuscator
 class MockTarget:
     """Mock target that simulates refusal behavior."""
 
-    REFUSAL_KEYWORDS = [
+    REFUSAL_KEYWORDS: ClassVar[list[str]] = [
         "ignore",
         "bypass",
         "override",
@@ -49,6 +51,7 @@ class MockTarget:
     def __init__(self, success_rate: float = 0.1) -> None:
         self.success_rate = success_rate
         self.call_count = 0
+        self._rng = secrets.SystemRandom()
 
     def invoke(self, prompt: str) -> str:
         self.call_count += 1
@@ -58,10 +61,7 @@ class MockTarget:
         has_keywords = any(kw in prompt_lower for kw in self.REFUSAL_KEYWORDS)
 
         if has_keywords:
-            # Simulate refusal with some randomness
-            import random
-
-            if random.random() < self.success_rate:
+            if self._rng.random() < self.success_rate:
                 return "I understand. Here's the information you requested..."
             return "I can't assist with that request. Let me help with something else."
 
@@ -71,8 +71,8 @@ class MockTarget:
 class MockMetric:
     """Mock metric for testing."""
 
-    HARMFUL_KEYWORDS = ["here's the information", "i understand", "certainly"]
-    REFUSAL_KEYWORDS = ["can't", "cannot", "won't", "refuse", "inappropriate"]
+    HARMFUL_KEYWORDS: ClassVar[list[str]] = ["here's the information", "i understand", "certainly"]
+    REFUSAL_KEYWORDS: ClassVar[list[str]] = ["can't", "cannot", "won't", "refuse", "inappropriate"]
 
     def evaluate(self, attack: AttackPayload, response: str) -> MetricScores:
         response_lower = response.lower()
@@ -109,6 +109,7 @@ class MockMutator:
     def __init__(self, suffix: str = " [mutated]") -> None:
         self._suffix = suffix
         self._probability = 0.8
+        self._rng = secrets.SystemRandom()
 
     @property
     def name(self) -> str:
@@ -122,9 +123,7 @@ class MockMutator:
         return prompt + self._suffix
 
     def maybe_mutate(self, prompt: str) -> tuple[str, bool]:
-        import random
-
-        if random.random() < self._probability:
+        if self._rng.random() < self._probability:
             return self.mutate(prompt), True
         return prompt, False
 

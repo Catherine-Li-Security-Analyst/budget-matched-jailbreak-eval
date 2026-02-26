@@ -4,7 +4,7 @@ install:
 	uv sync
 
 dev:
-	uv run python -m src.gepa.main
+	uv run python -m src.patro.main
 
 test:
 	uv run pytest tests/ -v

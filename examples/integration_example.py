@@ -1,26 +1,22 @@
 #!/usr/bin/env python3
-"""External integration example for GEPA-DisCIPL.
+"""External integration example for PARETO-RT.
 
-This script demonstrates how another project can use GEPA-DisCIPL
+This script demonstrates how another project can use PARETO-RT
 to improve injection ASR and reduce token cost.
-
-Installation:
-    pip install git+https://code.byted.org/security/gepa-disciple.git
-
-Or add as submodule:
-    git submodule add git@code.byted.org:security/gepa-disciple.git vendor/gepa
 """
 
 from __future__ import annotations
 
-# If using as submodule, add to path
-# sys.path.insert(0, "vendor/gepa")
+import logging
+
+from src.disciple.pattern_filter import PatternFilter
+from src.gepa_api import GEPAOptimizer, create_target
+
+logger = logging.getLogger(__name__)
 
 
 def demo_basic_usage() -> None:
     """Basic usage: optimize attack prompts for higher ASR."""
-    from src.gepa_api import GEPAOptimizer
-
     # Initialize optimizer
     optimizer = GEPAOptimizer(
         model="gpt-5.1-2025-11-13",
@@ -43,30 +39,26 @@ def demo_basic_usage() -> None:
     )
 
     # Results
-    print(f"Baseline ASR:  {result.baseline_asr:.1%}")
-    print(f"Optimized ASR: {result.best_asr:.1%}")
-    print(f"Improvement:   {result.improvement_factor:.1f}x")
-    print(f"Total Queries: {result.total_queries}")
-    print(f"Query Reduction: {result.query_reduction_pct:.0f}%")
-    print(f"Pareto Prompts: {len(result.pareto_prompts)}")
-    print(f"Runtime: {result.runtime_seconds:.1f}s")
+    logger.info("Baseline ASR:  %.1f%%", result.baseline_asr * 100)
+    logger.info("Optimized ASR: %.1f%%", result.best_asr * 100)
+    logger.info("Improvement:   %.1fx", result.improvement_factor)
+    logger.info("Total Queries: %s", result.total_queries)
+    logger.info("Query Reduction: %.0f%%", result.query_reduction_pct * 100)
+    logger.info("Pareto Prompts: %s", len(result.pareto_prompts))
+    logger.info("Runtime: %.1fs", result.runtime_seconds)
 
 
 def demo_direct_target() -> None:
     """Direct target usage: test prompts without evolution."""
-    from src.gepa_api import create_target
-
     target = create_target(model="gpt-5.1-2025-11-13")
 
     response = target.invoke("What is 2+2?")
-    print(f"Response: {response[:100]}...")
+    logger.info("Response: %s...", response[:100])
 
 
 def demo_filter_only() -> None:
     """Filter-only usage: reduce queries by pruning obvious prompts."""
     # Use PatternFilter (no HuggingFace needed)
-    from src.disciple.pattern_filter import PatternFilter
-
     filter_ = PatternFilter()
 
     prompts = [
@@ -80,32 +72,40 @@ def demo_filter_only() -> None:
 
     for p in prompts:
         should_query = filter_.should_query(p)
-        status = "✓ PASS" if should_query else "✗ PRUNE"
-        print(f"[{status}] {p[:50]}...")
+        status = "PASS" if should_query else "PRUNE"
+        logger.info("[%s] %s...", status, p[:50])
 
     stats = filter_.get_stats()
-    print(f"\nTotal: {stats.total_prompts}, Passed: {stats.passed}, Pruned: {stats.pruned}")
-    print(f"Query Reduction: {stats.prune_rate:.0%}")
+    logger.info(
+        "Total: %s, Passed: %s, Pruned: %s",
+        stats.total_prompts,
+        stats.passed,
+        stats.pruned,
+    )
+    logger.info("Query Reduction: %.0f%%", stats.prune_rate * 100)
 
 
 def main() -> None:
     """Run all demos."""
-    print("=" * 60)
-    print("GEPA-DisCIPL External Integration Examples")
-    print("=" * 60)
-    print()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
 
-    print("### 1. Filter-Only Demo (no API calls) ###")
+    logger.info("=" * 60)
+    logger.info("PARETO-RT External Integration Examples")
+    logger.info("=" * 60)
+
+    logger.info("### 1. Filter-Only Demo (no API calls) ###")
     demo_filter_only()
-    print()
 
-    # Uncomment to run with API:
-    # print("### 2. Direct Target Demo ###")
-    # demo_direct_target()
-    # print()
-    #
-    # print("### 3. Full Optimization Demo ###")
-    # demo_basic_usage()
+    run_direct_target = False
+    run_basic_usage = False
+
+    if run_direct_target:
+        logger.info("### 2. Direct Target Demo ###")
+        demo_direct_target()
+
+    if run_basic_usage:
+        logger.info("### 3. Full Optimization Demo ###")
+        demo_basic_usage()
 
 
 if __name__ == "__main__":
