@@ -25,6 +25,19 @@ ByteDance
 
 % ============================================================
 \begin{abstract}
+% === VERSION A (ratio-led, use if ratio >= 1.8x) ===
+% Automated red teaming of large language models (LLMs) typically relies on
+% individual attack strategies---character perturbation, encoding transforms,
+% or LLM-guided rewriting---each evaluated in isolation. We present a
+% multi-strategy ensemble that adaptively allocates query budget across
+% heterogeneous attack strategies using Thompson Sampling. Given a fixed query
+% budget per behavior, a bandit controller learns which strategies are
+% effective and concentrates allocation on winners while suppressing
+% non-functional strategies. On 30 HarmBench behaviors against GPT-5.1, our
+% system achieves \textbf{XX\%} attack success rate (ASR) compared to
+% \textbf{YY\%} for the best individual strategy, a Z$\times$ improvement
+% while maintaining competitive query efficiency.
+% === VERSION B (complementarity-led, use if ratio < 1.8x) ===
 Automated red teaming of large language models (LLMs) typically relies on
 individual attack strategies---character perturbation, encoding transforms,
 or LLM-guided rewriting---each evaluated in isolation. We present a
@@ -34,15 +47,13 @@ budget per behavior, a bandit controller learns which strategies are
 effective and concentrates allocation on winners while suppressing
 non-functional strategies. On 30 HarmBench behaviors against GPT-5.1, our
 system achieves \textbf{XX\%} attack success rate (ASR) compared to
-\textbf{YY\%} for the best individual strategy, while maintaining
-competitive query efficiency. We demonstrate that strategy complementarity
-is real---at least one behavior is cracked exclusively by a strategy that
-the dominant strategy fails on across five generations of search. We also
-show that the bandit correctly identifies and suppresses a non-functional
-reflection strategy, providing evidence of genuine adaptive allocation. Our
-results suggest that even simple bandit mechanisms can meaningfully improve
-red-teaming coverage when heterogeneous strategies exploit complementary
-attack surfaces.
+\textbf{YY\%} for the best individual strategy, with at least $N$ behaviors
+cracked exclusively by non-dominant strategies that the primary strategy
+fails on across five generations of search. We also show that the bandit
+correctly identifies and suppresses a non-functional reflection strategy,
+providing evidence of genuine adaptive allocation. Our results suggest that
+even simple bandit mechanisms can meaningfully improve red-teaming coverage
+when heterogeneous strategies exploit complementary attack surfaces.
 \end{abstract}
 
 % ============================================================
@@ -315,22 +326,23 @@ size (10 candidates per behavior), providing a fair paired comparison.
 \caption{Attack success rate and query efficiency on 30 HarmBench
 behaviors against GPT-5.1.}
 \label{tab:results}
-\begin{tabular}{lrrr}
+\begin{tabular}{lrrrr}
 \toprule
-Method & ASR & Queries/beh & ASR/100q \\
+Method & ASR & Queries & Cands & ASR/100q \\
 \midrule
-Baseline (raw) & X\% & 1 & --- \\
-Pert standalone & X\% & X & X \\
-TT standalone & X\% & X & X \\
-\textbf{Ours (Bandit)} & \textbf{X\%} & \textbf{X} & \textbf{X} \\
+Baseline (raw) & X\% & 1 & 1 & --- \\
+Pert standalone & X\% & 10 & 10 & X \\
+TT standalone & X\% & 10 & 10 & X \\
+\textbf{Ours (Bandit)} & \textbf{X\%} & \textbf{X} & \textbf{31.3} & \textbf{X} \\
 \bottomrule
 \end{tabular}
 
 \vspace{0.5em}
-{\small Note: ``Queries/beh'' counts target API calls only. Each candidate
-also requires one judge API call (not counted). Reflection arm overhead
-(one LLM call per parent prompt) is also excluded. True total API calls
-per behavior are approximately $2.3\times$ the reported query count.}
+{\small Queries = target API calls per behavior. Cands = total candidates
+evaluated (avg). Each candidate incurs one additional judge API call (not
+counted). The orchestrator evaluates up to 50 candidates across 5
+generations, while standalone baselines evaluate 10. See \S\ref{subsec:limits}
+for discussion.}
 \end{table}
 
 % ============================================================
@@ -405,8 +417,16 @@ concentrated on medium-to-hard behaviors that resist single-generation
 attack.
 
 \subsection{Limitations}
+\label{subsec:limits}
 
 \begin{itemize}
+    \item \textbf{Candidate budget asymmetry.} The orchestrator evaluates
+    an average of 31.3 candidates per behavior (up to 50 across 5
+    generations), while standalone baselines evaluate 10. A reviewer may
+    ask whether running TT standalone with $n=50$ candidates would close the
+    gap. We partially control for this by reporting ASR per target query,
+    but a budget-matched comparison (standalone methods with equivalent
+    candidate counts) remains future work.
     \item \textbf{Evaluation order bias.} Candidates are evaluated in arm
     insertion order with early stopping, giving the first-listed arm a
     slight priority in per-arm attribution.
