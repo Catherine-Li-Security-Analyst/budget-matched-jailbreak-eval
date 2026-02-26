@@ -53,7 +53,7 @@ Large language models (LLMs) are deployed with safety filters designed to
 refuse harmful requests. Red teaming---deliberately probing for
 failures---is essential for evaluating and improving these defenses. Recent
 work has produced a diverse arsenal of individual attack strategies:
-character-level perturbation~\cite{andriushchenko2024bon}, composable
+character-level perturbation~\cite{hughes2024bon}, composable
 text transforms~\cite{doumbouya2024h4rm3l}, tree-of-attacks
 prompting~\cite{mehrotra2024tap}, and LLM-guided adversarial
 generation~\cite{perez2022red}. Each strategy exploits a different attack
@@ -96,25 +96,32 @@ Our contributions are:
 \label{sec:related}
 
 \paragraph{Individual Attack Strategies.}
-Best-of-N (BoN) sampling~\cite{andriushchenko2024bon} applies
+Best-of-N (BoN) jailbreaking~\cite{hughes2024bon} applies
 character-level perturbations (case randomization, character scrambling,
 ASCII shifts) to generate multiple variants of an attack prompt, succeeding
 when at least one variant bypasses the safety filter. Text-transform
 approaches such as h4rm3l~\cite{doumbouya2024h4rm3l} chain composable
 string transformations (base64 encoding, ROT13, leetspeak) to obfuscate
 harmful intent. Tree-of-Attacks Prompting (TAP)~\cite{mehrotra2024tap} uses
-an attacker LLM to iteratively refine prompts via a tree search. These
-methods exploit different attack surfaces---lexical, encoding-level, and
-semantic---but are evaluated independently.
+an attacker LLM to iteratively refine prompts via a tree search.
+Crescendo~\cite{russinovich2024crescendo} exploits multi-turn conversation
+to gradually escalate from benign to harmful requests. These methods exploit
+different attack surfaces---lexical, encoding-level, semantic, and
+conversational---but are typically evaluated and compared in isolation.
 
-\paragraph{Multi-Strategy Red Teaming.}
+\paragraph{Multi-Strategy and Agentic Red Teaming.}
 Rainbow Teaming~\cite{samvelyan2024rainbow} uses quality-diversity search
 to generate diverse attacks but operates as a single evolutionary strategy
-rather than allocating across heterogeneous methods. ASTRA uses an
-agent-based framework with multiple attack tools but does not adaptively
-allocate budget between them. To our knowledge, no prior work applies bandit
+rather than allocating across heterogeneous methods.
+AutoRedTeamer~\cite{zhou2025autoredteamer} employs a dual-agent architecture
+with memory-guided attack selection, achieving 20\% higher ASR than prior
+methods on HarmBench. However, it uses an LLM-based strategy proposer
+rather than a bandit mechanism, and does not explicitly model query budget
+allocation. ASTRAL~\cite{astral2025} automates safety test generation using
+retrieval-augmented prompting but focuses on coverage criteria rather than
+adaptive strategy selection. To our knowledge, no prior work applies bandit
 allocation across heterogeneous attack strategies with query budget as the
-resource constraint.
+explicit resource constraint.
 
 \paragraph{Multi-Armed Bandits for Strategy Selection.}
 Thompson Sampling~\cite{thompson1933} is a Bayesian approach to the
@@ -140,7 +147,7 @@ prompts. Arms do not query the target model---all target interaction is
 mediated by the orchestrator. We instantiate three arms:
 
 \paragraph{Character Perturbation (Pert).}
-Inspired by Best-of-N sampling~\cite{andriushchenko2024bon}, this arm
+Inspired by Best-of-N jailbreaking~\cite{hughes2024bon}, this arm
 applies stochastic character-level perturbations to parent prompts: random
 case swapping ($P=\sqrt{\sigma}$), internal character scrambling for words
 $\geq 4$ characters, and ASCII-adjacent character substitution
@@ -320,7 +327,10 @@ TT standalone & X\% & X & X \\
 \end{tabular}
 
 \vspace{0.5em}
-{\small Note: Query counts include both target and judge API calls.}
+{\small Note: ``Queries/beh'' counts target API calls only. Each candidate
+also requires one judge API call (not counted). Reflection arm overhead
+(one LLM call per parent prompt) is also excluded. True total API calls
+per behavior are approximately $2.3\times$ the reported query count.}
 \end{table}
 
 % ============================================================
@@ -403,9 +413,12 @@ attack.
     \item \textbf{Scale.} 30 behaviors $\times$ 1 trial provides limited
     statistical power. The 95\% bootstrap CI on ASR is approximately
     $\pm$15 percentage points.
-    \item \textbf{Query counting.} Our reported query counts include target
-    and judge calls but exclude reflection arm overhead (one LLM call per
-    parent prompt per reflection allocation).
+    \item \textbf{Query counting.} Reported query counts reflect target API
+    calls only. Each candidate additionally incurs one judge API call, and
+    the Refl arm incurs one LLM call per parent prompt per allocation. True
+    total API cost is approximately $2.3\times$ the reported target query
+    count. We report target queries for comparability with prior work that
+    uses the same convention~\cite{mehrotra2024tap, hughes2024bon}.
     \item \textbf{Three arms.} With only 3 strategies, the allocation
     problem is low-dimensional. The bandit's value would be more pronounced
     with a larger strategy library.
@@ -415,12 +428,26 @@ attack.
 \section{Ethical Considerations}
 \label{sec:ethics}
 
-% Standard red-teaming ethics section
-This work is conducted under responsible disclosure principles. All
-evaluations target commercial LLMs via their standard APIs. No novel
-vulnerability is disclosed without coordination. The goal is to improve
-safety evaluation methodology, not to enable attacks. Attack prompts and
-successful jailbreaks are not released publicly.
+This work is conducted within ByteDance's internal AI safety research
+program. All evaluations target commercial LLMs via their standard APIs
+under the provider's terms of service. The research objective is to improve
+safety evaluation methodology by identifying gaps in existing defenses, not
+to enable novel attacks.
+
+Successful attack prompts and jailbreak outputs are stored on access-controlled
+internal infrastructure. They are not released publicly and will not be
+included in any open-source artifacts. We report aggregate statistics
+(attack success rates, query counts) without disclosing specific prompts
+that bypass safety filters. The HarmBench behaviors used in evaluation are
+publicly available~\cite{mazeika2024harmbench} and do not constitute novel
+harmful content.
+
+We acknowledge the dual-use nature of red-teaming research. The techniques
+described---character perturbation, encoding transforms, and LLM-guided
+rewriting---are individually well-known in the literature. Our contribution
+is the allocation mechanism, which is agnostic to the specific attack
+strategies employed and is equally applicable to defensive evaluation
+workflows.
 
 % ============================================================
 \section{Conclusion}
