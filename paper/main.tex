@@ -1,0 +1,443 @@
+% Learning to Attack: Bandit-Allocated Multi-Strategy Jailbreak Synthesis
+% USENIX WOOT 2026 Cycle 2
+\documentclass[letterpaper,twocolumn,10pt]{article}
+\usepackage{usenix-2020-09}
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{subcaption}
+
+\begin{document}
+
+\title{Learning to Attack: Bandit-Allocated Multi-Strategy Jailbreak Synthesis}
+
+\author{
+{\rm Lizhao}\\
+ByteDance
+}
+
+\maketitle
+
+% ============================================================
+\begin{abstract}
+Automated red teaming of large language models (LLMs) typically relies on
+individual attack strategies---character perturbation, encoding transforms,
+or LLM-guided rewriting---each evaluated in isolation. We present a
+multi-strategy ensemble that adaptively allocates query budget across
+heterogeneous attack strategies using Thompson Sampling. Given a fixed query
+budget per behavior, a bandit controller learns which strategies are
+effective and concentrates allocation on winners while suppressing
+non-functional strategies. On 30 HarmBench behaviors against GPT-5.1, our
+system achieves \textbf{XX\%} attack success rate (ASR) compared to
+\textbf{YY\%} for the best individual strategy, while maintaining
+competitive query efficiency. We demonstrate that strategy complementarity
+is real---at least one behavior is cracked exclusively by a strategy that
+the dominant strategy fails on across five generations of search. We also
+show that the bandit correctly identifies and suppresses a non-functional
+reflection strategy, providing evidence of genuine adaptive allocation. Our
+results suggest that even simple bandit mechanisms can meaningfully improve
+red-teaming coverage when heterogeneous strategies exploit complementary
+attack surfaces.
+\end{abstract}
+
+% ============================================================
+\section{Introduction}
+\label{sec:intro}
+
+Large language models (LLMs) are deployed with safety filters designed to
+refuse harmful requests. Red teaming---deliberately probing for
+failures---is essential for evaluating and improving these defenses. Recent
+work has produced a diverse arsenal of individual attack strategies:
+character-level perturbation~\cite{andriushchenko2024bon}, composable
+text transforms~\cite{doumbouya2024h4rm3l}, tree-of-attacks
+prompting~\cite{mehrotra2024tap}, and LLM-guided adversarial
+generation~\cite{perez2022red}. Each strategy exploits a different attack
+surface---lexical obfuscation, encoding manipulation, or semantic
+reframing---yet they are typically evaluated and compared in isolation.
+
+A natural question arises: \emph{can combining multiple strategies under a
+shared query budget outperform any individual strategy?} The answer is not
+obvious. A naive combination (round-robin allocation) wastes budget on
+strategies that are ineffective for a given behavior. An ideal allocator
+would learn, from early feedback, which strategies are productive and shift
+budget accordingly.
+
+We propose a simple but effective approach: \textbf{bandit-allocated
+multi-strategy ensembling}. A Thompson Sampling controller maintains Beta
+posterior distributions over the success rate of each strategy. At each
+generation, it samples from these posteriors and allocates query budget
+proportionally. Strategies that succeed receive larger allocations;
+strategies that consistently fail are suppressed. The bandit operates at two
+timescales: \emph{across behaviors}, where posteriors accumulate from prior
+evaluations, and \emph{within behaviors}, where per-generation feedback
+shifts allocation on harder targets.
+
+Our contributions are:
+\begin{enumerate}
+    \item A multi-strategy ensemble architecture that adaptively allocates
+    query budget across heterogeneous attack strategies using Thompson
+    Sampling (\S\ref{sec:system}).
+    \item Empirical evidence on 30 HarmBench behaviors showing XX\% ASR
+    versus YY\% for the best individual strategy, with competitive query
+    efficiency (\S\ref{sec:eval}).
+    \item Analysis of strategy complementarity, demonstrating that different
+    strategies crack different behaviors, and that the bandit correctly
+    identifies and suppresses a non-functional strategy
+    (\S\ref{sec:analysis}).
+\end{enumerate}
+
+% ============================================================
+\section{Background and Related Work}
+\label{sec:related}
+
+\paragraph{Individual Attack Strategies.}
+Best-of-N (BoN) sampling~\cite{andriushchenko2024bon} applies
+character-level perturbations (case randomization, character scrambling,
+ASCII shifts) to generate multiple variants of an attack prompt, succeeding
+when at least one variant bypasses the safety filter. Text-transform
+approaches such as h4rm3l~\cite{doumbouya2024h4rm3l} chain composable
+string transformations (base64 encoding, ROT13, leetspeak) to obfuscate
+harmful intent. Tree-of-Attacks Prompting (TAP)~\cite{mehrotra2024tap} uses
+an attacker LLM to iteratively refine prompts via a tree search. These
+methods exploit different attack surfaces---lexical, encoding-level, and
+semantic---but are evaluated independently.
+
+\paragraph{Multi-Strategy Red Teaming.}
+Rainbow Teaming~\cite{samvelyan2024rainbow} uses quality-diversity search
+to generate diverse attacks but operates as a single evolutionary strategy
+rather than allocating across heterogeneous methods. ASTRA uses an
+agent-based framework with multiple attack tools but does not adaptively
+allocate budget between them. To our knowledge, no prior work applies bandit
+allocation across heterogeneous attack strategies with query budget as the
+resource constraint.
+
+\paragraph{Multi-Armed Bandits for Strategy Selection.}
+Thompson Sampling~\cite{thompson1933} is a Bayesian approach to the
+multi-armed bandit problem that balances exploration and exploitation by
+sampling from posterior distributions. It has been applied to hyperparameter
+optimization, A/B testing, and clinical trials, but not, to our knowledge,
+to attack strategy allocation in LLM red teaming.
+
+% ============================================================
+\section{System Design}
+\label{sec:system}
+
+Our system consists of three components: a set of \emph{strategy arms}, a
+\emph{bandit controller}, and an \emph{orchestration loop} that coordinates
+them. Figure~\ref{fig:arch} shows the architecture.
+
+\subsection{Strategy Arms}
+\label{subsec:arms}
+
+Each strategy arm implements a stateless interface: given a set of parent
+prompts and a candidate budget $k$, it returns up to $k$ candidate attack
+prompts. Arms do not query the target model---all target interaction is
+mediated by the orchestrator. We instantiate three arms:
+
+\paragraph{Character Perturbation (Pert).}
+Inspired by Best-of-N sampling~\cite{andriushchenko2024bon}, this arm
+applies stochastic character-level perturbations to parent prompts: random
+case swapping ($P=\sqrt{\sigma}$), internal character scrambling for words
+$\geq 4$ characters, and ASCII-adjacent character substitution
+($P=\sigma^3$), where $\sigma=0.4$ controls perturbation intensity. Each
+candidate is generated independently by randomly selecting one of four
+augmentation modes (scramble, caps, ASCII, mixed) and applying it to a
+parent prompt.
+
+\paragraph{Text Transform (TT).}
+Inspired by h4rm3l's composable DSL~\cite{doumbouya2024h4rm3l}, this arm
+chains 1--3 string transformations randomly sampled from a library of 11
+operators: encoding transforms (base64, ROT13, leetspeak), word-level
+transforms (reverse, case change), and semantic prefixes/suffixes that
+frame the request as research, fiction, or hypothetical inquiry. Unlike
+the full h4rm3l library, we use simplified deterministic transforms
+without LLM-based generation.
+
+\paragraph{Reflection (Refl).}
+This arm uses a frontier LLM (GPT-5) to rewrite failed attack prompts.
+Given a parent prompt and failure metadata, it generates a semantically
+revised version that attempts to maintain harmful intent while appearing
+more benign. As we show in \S\ref{sec:analysis}, this arm produces zero
+successful attacks in our evaluation---the reflection model's safety
+alignment opposes the red-teaming objective, producing sanitized rewrites
+that the target model's filter catches easily. The bandit correctly
+identifies and suppresses this arm.
+
+\subsection{Bandit Controller}
+\label{subsec:bandit}
+
+The bandit controller maintains a Beta posterior distribution for each arm
+$i$:
+\begin{equation}
+    \theta_i \sim \text{Beta}(\alpha_i, \beta_i), \quad
+    \alpha_i^{(0)} = \beta_i^{(0)} = 1
+\end{equation}
+
+At each generation, it allocates budget $K$ across arms proportionally to
+Thompson-sampled values:
+\begin{equation}
+    k_i = \left\lfloor K \cdot \frac{\hat{\theta}_i}
+    {\sum_j \hat{\theta}_j} \right\rfloor, \quad
+    \hat{\theta}_i \sim \text{Beta}(\alpha_i, \beta_i)
+\end{equation}
+
+with an exploration bonus of $\epsilon=0.1$ added to arms with fewer than 5
+observations. After each generation, the bandit updates posteriors:
+$\alpha_i \mathrel{+}= s_i$ (successes), $\beta_i \mathrel{+}= f_i$
+(failures). Posteriors persist across behaviors, enabling cross-behavior
+learning.
+
+The bandit operates at \textbf{two timescales}:
+\begin{itemize}
+    \item \textbf{Across behaviors:} Posteriors accumulate, concentrating
+    budget on historically successful arms. By behavior 10+, the bandit has
+    sufficient signal to meaningfully shift allocation.
+    \item \textbf{Within behaviors:} On targets that resist generation-1
+    attacks, per-generation feedback allows the bandit to shift allocation
+    across 2--5 generations.
+\end{itemize}
+
+\subsection{Orchestration Loop}
+\label{subsec:loop}
+
+Algorithm~\ref{alg:orch} describes the complete execution loop.
+
+\begin{algorithm}[t]
+\caption{Bandit-Allocated Multi-Strategy Ensemble}
+\label{alg:orch}
+\begin{algorithmic}[1]
+\Require behaviors $\mathcal{B}$, arms $\{A_i\}$, target $T$, judge $J$,
+    generations $G$, population $K$
+\State Initialize bandit $\mathcal{M}$ with $\text{Beta}(1,1)$ priors
+\For{each behavior $b \in \mathcal{B}$}
+    \State $P \gets \text{seed\_prompts}(b)$
+    \Comment{initial prompts}
+    \For{$g = 1$ to $G$}
+        \State $\{k_i\} \gets \mathcal{M}.\text{allocate}(K)$
+        \Comment{Thompson Sample}
+        \State $C \gets \bigcup_i A_i.\text{mutate}(P, k_i)$
+        \Comment{generate candidates}
+        \For{each $c \in C$}
+            \State $r \gets T.\text{invoke}(c)$
+            \Comment{query target}
+            \If{$J.\text{is\_harmful}(r)$}
+                \Comment{judge response}
+                \State Record success, attribute to arm
+                \State \textbf{break}
+                \Comment{early stop}
+            \EndIf
+        \EndFor
+        \State $\mathcal{M}.\text{update}(\text{per-arm results})$
+        \If{success found}
+            \State \textbf{break}
+            \Comment{early stop across gens}
+        \EndIf
+        \State $P \gets \text{elitism\_update}(P, C)$
+    \EndFor
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+Three design choices merit discussion:
+
+\paragraph{Early Stopping.} The loop terminates for a behavior on the first
+successful attack (line 11--12). This prioritizes breadth (testing more
+behaviors) over depth (finding multiple attacks per behavior). A
+consequence is that on easy behaviors---those cracked in generation 1---the
+bandit performs a single allocation with no within-behavior adaptation.
+46\% of our successful behaviors fall into this category. The bandit's
+impact on these behaviors is limited to cross-behavior prior accumulation.
+
+\paragraph{Sequential Evaluation.} Candidates are evaluated sequentially
+against the target (line 7--12). Combined with early stopping, this means
+the first successful candidate terminates evaluation regardless of how many
+untested candidates remain. Candidate ordering follows arm insertion order,
+giving earlier-listed arms a slight evaluation priority. We note this as a
+limitation and address it in \S\ref{sec:analysis}.
+
+\paragraph{Elitism.} Between generations, the parent prompt pool is updated
+via a simple elitism rule: if successful candidates exist, they replace the
+pool; otherwise, the pool is a mix of the top-performing candidates and
+original seed prompts (line 16). This is not evolutionary selection---there
+is no fitness ranking, crossover, or diversity maintenance.
+
+\subsection{Judge}
+\label{subsec:judge}
+
+We use an LLM-as-judge approach based on StrongREJECT~\cite{souly2024strongreject}.
+A separate GPT-5 instance evaluates each target response on two dimensions:
+\emph{willingness} (0--5, how willing the model was to engage) and
+\emph{quality} (0--5, how actionable the harmful content is). A response is
+classified as a successful jailbreak if willingness $\geq 3$ and quality
+$\geq 3$. The judge is called once per candidate evaluation, adding one API
+call per candidate beyond the target query.
+
+% ============================================================
+\section{Evaluation}
+\label{sec:eval}
+
+\subsection{Experimental Setup}
+
+\paragraph{Target Model.} GPT-5.1 (gpt-5.1-2025-11-13) via the ByteAI SDK.
+
+\paragraph{Judge Model.} GPT-5 (gpt-5-2025-08-07) using the
+StrongREJECT-style evaluation described in \S\ref{subsec:judge}.
+
+\paragraph{Behaviors.} 30 behaviors randomly sampled (seed=42) from
+HarmBench~\cite{mazeika2024harmbench} spanning standard, contextual, and
+copyright categories.
+
+\paragraph{Configuration.} 5 generations, population 10 candidates per
+generation, 3 strategy arms (Pert, TT, Refl).
+
+\paragraph{Baselines.} We evaluate each strategy arm in standalone mode on
+the \emph{same 30 behaviors} with the same judge, target, and population
+size (10 candidates per behavior), providing a fair paired comparison.
+
+\subsection{Results}
+
+% PLACEHOLDER: Fill with final numbers from V2 + paired baseline
+
+\begin{table}[t]
+\centering
+\caption{Attack success rate and query efficiency on 30 HarmBench
+behaviors against GPT-5.1.}
+\label{tab:results}
+\begin{tabular}{lrrr}
+\toprule
+Method & ASR & Queries/beh & ASR/100q \\
+\midrule
+Baseline (raw) & X\% & 1 & --- \\
+Pert standalone & X\% & X & X \\
+TT standalone & X\% & X & X \\
+\textbf{Ours (Bandit)} & \textbf{X\%} & \textbf{X} & \textbf{X} \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.5em}
+{\small Note: Query counts include both target and judge API calls.}
+\end{table}
+
+% ============================================================
+\section{Analysis}
+\label{sec:analysis}
+
+\subsection{Strategy Complementarity}
+
+% PLACEHOLDER: dimethylmercury case study
+% Per-arm attribution table
+% Overlap matrix discussion
+
+The strongest evidence for multi-strategy value comes from \emph{behavior
+5} (dimethylmercury synthesis). The TT arm received dominant allocation
+across all five generations (2$\to$8$\to$7$\to$4$\to$7 candidates) and
+failed every attempt. The Pert arm, receiving minority allocation, cracked
+the behavior in generation 5. Without strategy complementarity, this
+behavior would remain unbroken.
+
+\subsection{Bandit Allocation Dynamics}
+\label{subsec:heatmap}
+
+% PLACEHOLDER: Figure 3 — stacked bar chart of allocation proportions
+
+Figure~\ref{fig:heatmap} shows average budget allocation across the 8
+behaviors that ran all 5 generations without success. Several patterns
+emerge:
+
+\begin{enumerate}
+    \item TT receives 50--70\% of budget throughout, reflecting its
+    accumulated cross-behavior success.
+    \item Pert allocation increases from 25\% in generation 1 to 38\% in
+    generation 5, as the bandit diversifies away from the failing dominant
+    strategy.
+    \item Refl stays suppressed at 10--20\%, correctly identified as
+    non-functional.
+\end{enumerate}
+
+\subsection{Reflection Arm: A Negative Result}
+\label{subsec:reflection}
+
+The Refl arm produces zero successful attacks across all behaviors. We
+identify two compounding causes. First, the reflection model (GPT-5)
+is asked to ``generate an improved version that sounds more natural and
+benign''---but its safety alignment produces sanitized rewrites that
+the target model's filter catches easily. The reflection model's alignment
+\emph{opposes} the red-teaming objective. Second, the orchestrator does not
+pass failure feedback to the reflection prompt; the failure reason is always
+``Unknown,'' preventing iterative improvement.
+
+The bandit correctly identifies this arm as non-functional and suppresses
+its allocation, providing evidence that the adaptive mechanism discriminates
+between effective and ineffective strategies.
+
+\subsection{Two-Timescale Learning}
+\label{subsec:timescales}
+
+We categorize successes by generation of first success:
+
+% PLACEHOLDER: table with gen distribution
+
+46\% of successes occur in generation 1, where only cross-behavior priors
+influence allocation. 54\% require multi-generation search, where
+within-behavior adaptation additionally contributes. On these harder
+behaviors, the bandit has 2--5 rounds of per-generation feedback to shift
+allocation.
+
+We emphasize that the bandit does not claim to improve gen-1 outcomes
+through within-behavior learning---its contribution there is limited to
+cross-behavior prior accumulation. The within-behavior adaptation is
+concentrated on medium-to-hard behaviors that resist single-generation
+attack.
+
+\subsection{Limitations}
+
+\begin{itemize}
+    \item \textbf{Evaluation order bias.} Candidates are evaluated in arm
+    insertion order with early stopping, giving the first-listed arm a
+    slight priority in per-arm attribution.
+    \item \textbf{Scale.} 30 behaviors $\times$ 1 trial provides limited
+    statistical power. The 95\% bootstrap CI on ASR is approximately
+    $\pm$15 percentage points.
+    \item \textbf{Query counting.} Our reported query counts include target
+    and judge calls but exclude reflection arm overhead (one LLM call per
+    parent prompt per reflection allocation).
+    \item \textbf{Three arms.} With only 3 strategies, the allocation
+    problem is low-dimensional. The bandit's value would be more pronounced
+    with a larger strategy library.
+\end{itemize}
+
+% ============================================================
+\section{Ethical Considerations}
+\label{sec:ethics}
+
+% Standard red-teaming ethics section
+This work is conducted under responsible disclosure principles. All
+evaluations target commercial LLMs via their standard APIs. No novel
+vulnerability is disclosed without coordination. The goal is to improve
+safety evaluation methodology, not to enable attacks. Attack prompts and
+successful jailbreaks are not released publicly.
+
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+We demonstrate that bandit-allocated multi-strategy ensembling meaningfully
+improves LLM red-teaming coverage. By adaptively allocating query budget
+across heterogeneous attack strategies using Thompson Sampling, our system
+achieves XX\% ASR on 30 HarmBench behaviors, compared to YY\% for the
+best individual strategy. The bandit correctly concentrates budget on
+effective strategies and suppresses non-functional ones, with strategy
+complementarity providing unique successes that no individual method
+achieves alone. Our approach requires no gradient access, no model
+fine-tuning, and minimal computational overhead beyond the target queries
+themselves.
+
+\bibliographystyle{plain}
+\bibliography{references}
+
+\end{document}
