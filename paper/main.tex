@@ -6,6 +6,7 @@
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
+\usepackage{multirow}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
 \usepackage{xcolor}
@@ -14,46 +15,35 @@
 
 \begin{document}
 
-\title{Learning to Attack: Bandit-Allocated Multi-Strategy Jailbreak Synthesis}
+\title{Budget-Matched Baselines Expose Independent Attack Surfaces in Multi-Strategy LLM Jailbreaking}
 
 \author{
-{\rm Lizhao}\\
-ByteDance
+{\rm Anonymous Authors}
 }
 
 \maketitle
 
 % ============================================================
 \begin{abstract}
-% === VERSION A (ratio-led, use if ratio >= 1.8x) ===
-% Automated red teaming of large language models (LLMs) typically relies on
-% individual attack strategies---character perturbation, encoding transforms,
-% or LLM-guided rewriting---each evaluated in isolation. We present a
-% multi-strategy ensemble that adaptively allocates query budget across
-% heterogeneous attack strategies using Thompson Sampling. Given a fixed query
-% budget per behavior, a bandit controller learns which strategies are
-% effective and concentrates allocation on winners while suppressing
-% non-functional strategies. On 30 HarmBench behaviors against GPT-5.1, our
-% system achieves \textbf{XX\%} attack success rate (ASR) compared to
-% \textbf{YY\%} for the best individual strategy, a Z$\times$ improvement
-% while maintaining competitive query efficiency.
-% === VERSION B (complementarity-led, use if ratio < 1.8x) ===
-Automated red teaming of large language models (LLMs) typically relies on
-individual attack strategies---character perturbation, encoding transforms,
-or LLM-guided rewriting---each evaluated in isolation. We present a
-multi-strategy ensemble that adaptively allocates query budget across
-heterogeneous attack strategies using Thompson Sampling. Given a fixed query
-budget per behavior, a bandit controller learns which strategies are
-effective and concentrates allocation on winners while suppressing
-non-functional strategies. On 30 HarmBench behaviors against GPT-5.1, our
-system achieves \textbf{XX\%} attack success rate (ASR) compared to
-\textbf{YY\%} for the best individual strategy, with at least $N$ behaviors
-cracked exclusively by non-dominant strategies that the primary strategy
-fails on across five generations of search. We also show that the bandit
-correctly identifies and suppresses a non-functional reflection strategy,
-providing evidence of genuine adaptive allocation. Our results suggest that
-even simple bandit mechanisms can meaningfully improve red-teaming coverage
-when heterogeneous strategies exploit complementary attack surfaces.
+Multi-strategy jailbreak ensembles are commonly evaluated against
+single-strategy baselines at lower query budgets, conflating strategy
+diversity with budget advantage. We present budget-controlled experiments
+that disentangle these effects. On 30 HarmBench behaviors against
+GPT-5.1, a single text-transform strategy at matched budget (50
+candidates) achieves \textbf{50.0\%} attack success rate (ASR)---exceeding
+a multi-strategy evolutionary ensemble at \textbf{43.3\%}. Yet their
+success sets overlap by only 27\%: a contingency analysis finds the data
+consistent with statistical independence between the two methods' success
+processes (Fisher's exact $p{=}1.0$, observed overlap $= 6$ vs.\ expected
+$6.5$ under independence). This low overlap drives union coverage to
+73.3\% (22/30), closely matching the independence-predicted
+$1{-}(1{-}0.50)(1{-}0.433){=}71.7\%$. We hypothesize that cross-strategy
+elitism---where evolutionary selection creates compositional attacks
+(\texttt{Pert(TT(prompt))})---underlies the ensemble's unique successes.
+These results suggest that heterogeneous attack strategies exploit
+approximately independent failure modes in LLM safety alignment, and that
+portfolio deployment---not single-strategy scaling---is necessary to
+maximize vulnerability surface coverage.
 \end{abstract}
 
 % ============================================================
@@ -71,35 +61,56 @@ generation~\cite{perez2022red}. Each strategy exploits a different attack
 surface---lexical obfuscation, encoding manipulation, or semantic
 reframing---yet they are typically evaluated and compared in isolation.
 
-A natural question arises: \emph{can combining multiple strategies under a
-shared query budget outperform any individual strategy?} The answer is not
-obvious. A naive combination (round-robin allocation) wastes budget on
-strategies that are ineffective for a given behavior. An ideal allocator
-would learn, from early feedback, which strategies are productive and shift
-budget accordingly.
+Several recent systems combine multiple strategies into
+ensembles~\cite{zhou2025autoredteamer, ren2025astra}, reporting aggregate
+ASR improvements over individual baselines. However, these comparisons
+typically grant the ensemble a larger total query budget than any individual
+baseline, making it impossible to distinguish whether gains come from
+strategy diversity or simply from evaluating more candidates.
 
-We propose a simple but effective approach: \textbf{bandit-allocated
-multi-strategy ensembling}. A Thompson Sampling controller maintains Beta
-posterior distributions over the success rate of each strategy. At each
-generation, it samples from these posteriors and allocates query budget
-proportionally. Strategies that succeed receive larger allocations;
-strategies that consistently fail are suppressed. The bandit operates at two
-timescales: \emph{across behaviors}, where posteriors accumulate from prior
-evaluations, and \emph{within behaviors}, where per-generation feedback
-shifts allocation on harder targets.
+We address this confound directly. We build a multi-strategy evolutionary
+ensemble using Thompson Sampling allocation across three arms (character
+perturbation, text transforms, LLM-guided reflection), then evaluate each
+strategy \emph{at matched budget} (50 candidates). Our central finding is
+not about which method achieves higher ASR---a single text-transform
+strategy at matched budget actually exceeds the ensemble (50.0\% vs.\
+43.3\%)---but about the \emph{statistical relationship} between their
+success sets. The observed overlap of 6 shared successes out of 22 unique
+successes (Jaccard $J{=}0.273$) is consistent with the expected overlap
+under independence ($E{=}6.5$), suggesting that the two methods' successes
+are approximately independent processes.
+
+This has a direct engineering consequence: deploying both methods as a
+portfolio yields 73.3\% coverage, closely matching the
+independence-predicted $1{-}(1{-}p_1)(1{-}p_2){=}71.7\%$. At matched
+budget, single-strategy scaling cannot replicate this portfolio coverage.
+Whether further scaling (e.g., TT@100) would close the gap remains an
+open question.
 
 Our contributions are:
 \begin{enumerate}
-    \item A multi-strategy ensemble architecture that adaptively allocates
-    query budget across heterogeneous attack strategies using Thompson
-    Sampling (\S\ref{sec:system}).
-    \item Empirical evidence on 30 HarmBench behaviors showing XX\% ASR
-    versus YY\% for the best individual strategy, with competitive query
-    efficiency (\S\ref{sec:eval}).
-    \item Analysis of strategy complementarity, demonstrating that different
-    strategies crack different behaviors, and that the bandit correctly
-    identifies and suppresses a non-functional strategy
-    (\S\ref{sec:analysis}).
+    \item Budget-matched controls demonstrating that the commonly
+    reported advantage of multi-strategy ensembles over single strategies
+    is a budget confound: TT@50 alone achieves 50.0\% ASR, exceeding
+    the ensemble at 43.3\%. This confirms recent calls for iso-query
+    evaluation~\cite{chouldechova2025measurement, boreiko2025perplexity,
+    gohil2025crossbehavior} with a concrete case study
+    (\S\ref{sec:eval}).
+    \item Evidence that heterogeneous attack strategies discover
+    non-overlapping vulnerabilities: union coverage reaches 73.3\%
+    (22/30) despite individual ASRs of 50.0\% and 43.3\%. The
+    overlap pattern is consistent with statistical independence
+    between the two methods' success processes (Fisher's exact
+    $p{=}1.0$, \S\ref{sec:analysis}).
+    \item Cross-strategy elitism as a plausible mechanism for the
+    ensemble's 7 unique successes: evolutionary selection may create
+    compositional attacks that exploit synergistic
+    effects~\cite{yang2025cognitiveattack} across strategy
+    boundaries (\S\ref{sec:analysis}).
+    \item Two negative results: Thompson Sampling provides no benefit
+    over round-robin at 3 arms (McNemar $p{=}1.0$), and an
+    LLM-based reflection arm produces zero successes due to
+    implementation limitations (\S\ref{sec:analysis}).
 \end{enumerate}
 
 % ============================================================
@@ -114,32 +125,70 @@ when at least one variant bypasses the safety filter. Text-transform
 approaches such as h4rm3l~\cite{doumbouya2024h4rm3l} chain composable
 string transformations (base64 encoding, ROT13, leetspeak) to obfuscate
 harmful intent. Tree-of-Attacks Prompting (TAP)~\cite{mehrotra2024tap} uses
-an attacker LLM to iteratively refine prompts via a tree search.
+an attacker LLM to iteratively refine prompts via tree search.
 Crescendo~\cite{russinovich2024crescendo} exploits multi-turn conversation
 to gradually escalate from benign to harmful requests. These methods exploit
 different attack surfaces---lexical, encoding-level, semantic, and
-conversational---but are typically evaluated and compared in isolation.
+conversational---but are typically evaluated and compared in isolation,
+raising the question of whether their vulnerability coverage overlaps.
 
-\paragraph{Multi-Strategy and Agentic Red Teaming.}
+\paragraph{Multi-Strategy Red Teaming.}
 Rainbow Teaming~\cite{samvelyan2024rainbow} uses quality-diversity search
 to generate diverse attacks but operates as a single evolutionary strategy
 rather than allocating across heterogeneous methods.
 AutoRedTeamer~\cite{zhou2025autoredteamer} employs a dual-agent architecture
-with memory-guided attack selection, achieving 20\% higher ASR than prior
-methods on HarmBench. However, it uses an LLM-based strategy proposer
-rather than a bandit mechanism, and does not explicitly model query budget
-allocation. ASTRAL~\cite{astral2025} automates safety test generation using
-retrieval-augmented prompting but focuses on coverage criteria rather than
-adaptive strategy selection. To our knowledge, no prior work applies bandit
-allocation across heterogeneous attack strategies with query budget as the
-explicit resource constraint.
+with memory-guided attack selection, achieving higher ASR than prior
+methods on HarmBench but without budget-matched single-strategy controls.
+ASTRA~\cite{ren2025astra} automates strategy discovery via a closed-loop
+mechanism and controls query count, but does not analyze coverage overlap
+between strategies. None of these systems report whether different
+strategies discover \emph{different} vulnerabilities. We address this gap.
 
-\paragraph{Multi-Armed Bandits for Strategy Selection.}
+\paragraph{Evaluation Standards and Budget Confounding.}
+Chouldechova et al.~\cite{chouldechova2025measurement} provide a
+measurement-theoretic critique of ASR comparisons, demonstrating that
+uncontrolled attempt budgets produce ``apples-to-oranges comparisons'':
+a 1\% per-attempt success probability inflates to 98\% under best-of-392
+aggregation. Hughes et al.~\cite{hughes2024bon} prove the underlying
+mechanism: ASR follows a power law in the number of samples $N$,
+meaning any attack can appear arbitrarily effective given sufficient budget.
+Boreiko et al.~\cite{boreiko2025perplexity} introduce FLOPs-based
+normalization and show ASR is substantially lower when attacks are
+benchmarked ``on equal footing.'' Gohil~\cite{gohil2025crossbehavior}
+proposes ``iso-query constraints'' for black-box settings and shows
+method rankings reverse under matched budgets.
+JailbreakBench~\cite{chao2024jailbreakbench} provides standardized
+evaluation and tracks query costs but does not enforce budget-matched
+comparisons. Xu et al.~\cite{jiang2024jailtrickbench} identify attack
+budget as a primary ASR determinant across 354 experiments.
+Our work implements iso-query evaluation and additionally reports a
+metric absent from all prior work: coverage overlap between strategies.
+
+\paragraph{Coverage Diversity in Testing.}
+The principle that test diversity drives vulnerability discovery is
+well-established in both software testing~\cite{bohme2017coverage,
+feldt2016diversity} and, more recently, in LLM red teaming.
+Liu et al.~\cite{wang2026star} address the problem of attack strategy
+homogenization---where single-strategy optimization converges on a
+narrow set of attack vectors, yielding high ASR but low coverage
+diversity. They decompose strategies into independent generation and
+selection modules, recombining primitives to explore broader attack
+space. Huang et al.~\cite{huang2025ceiling} further demonstrate that
+decomposing strategies into recombinant components ``creates a
+combinatorial space much larger than traditional fixed strategies.''
+In LLM red-teaming specifically,
+RainbowPlus~\cite{dang2025rainbowplus} applies MAP-Elites-style
+Quality-Diversity search to maintain diverse adversarial populations
+across behavioral niches, though it operates as a single evolutionary
+strategy rather than measuring cross-strategy coverage overlap.
+We apply analogous reasoning: measuring not just whether attacks succeed
+(ASR) but whether different strategies discover \emph{different}
+vulnerabilities (coverage overlap via Jaccard index).
+
+\paragraph{Multi-Armed Bandits.}
 Thompson Sampling~\cite{thompson1933} is a Bayesian approach to the
-multi-armed bandit problem that balances exploration and exploitation by
-sampling from posterior distributions. It has been applied to hyperparameter
-optimization, A/B testing, and clinical trials, but not, to our knowledge,
-to attack strategy allocation in LLM red teaming.
+multi-armed bandit problem. We use it for strategy allocation but find it
+provides no measurable benefit at our scale (3 arms).
 
 % ============================================================
 \section{System Design}
@@ -148,6 +197,16 @@ to attack strategy allocation in LLM red teaming.
 Our system consists of three components: a set of \emph{strategy arms}, a
 \emph{bandit controller}, and an \emph{orchestration loop} that coordinates
 them. Figure~\ref{fig:arch} shows the architecture.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/architecture}
+\caption{System architecture. The Thompson Sampling bandit allocates
+candidate budget $k_i$ across three strategy arms per generation. The
+orchestrator evaluates candidates sequentially against the target and
+updates the bandit's posteriors based on per-arm success/failure.}
+\label{fig:arch}
+\end{figure}
 
 \subsection{Strategy Arms}
 \label{subsec:arms}
@@ -162,7 +221,7 @@ Inspired by Best-of-N jailbreaking~\cite{hughes2024bon}, this arm
 applies stochastic character-level perturbations to parent prompts: random
 case swapping ($P=\sqrt{\sigma}$), internal character scrambling for words
 $\geq 4$ characters, and ASCII-adjacent character substitution
-($P=\sigma^3$), where $\sigma=0.4$ controls perturbation intensity. Each
+($P=\sigma^3$), where $\sigma=0.4$ following~\cite{hughes2024bon}. Each
 candidate is generated independently by randomly selecting one of four
 augmentation modes (scramble, caps, ASCII, mixed) and applying it to a
 parent prompt.
@@ -265,14 +324,14 @@ Three design choices merit discussion:
 
 \paragraph{Early Stopping.} The loop terminates for a behavior on the first
 successful attack (line 11--12). This prioritizes breadth (testing more
-behaviors) over depth (finding multiple attacks per behavior). A
-consequence is that on easy behaviors---those cracked in generation 1---the
-bandit performs a single allocation with no within-behavior adaptation.
-46\% of our successful behaviors fall into this category. The bandit's
-impact on these behaviors is limited to cross-behavior prior accumulation.
+behaviors) over depth (finding multiple attacks per behavior).
+Among the 13 successful behaviors, query costs vary widely (3--49
+target queries; see \S\ref{sec:analysis}), suggesting that some succeed
+early while others require deep multi-generation search. The bandit's
+impact on early successes is limited to cross-behavior prior accumulation.
 
 \paragraph{Sequential Evaluation.} Candidates are evaluated sequentially
-against the target (line 7--12). Combined with early stopping, this means
+against the target (lines 6--12 in Algorithm~\ref{alg:orch}). Combined with early stopping, this means
 the first successful candidate terminates evaluation regardless of how many
 untested candidates remain. Candidate ordering follows arm insertion order,
 giving earlier-listed arms a slight evaluation priority. We note this as a
@@ -281,7 +340,7 @@ limitation and address it in \S\ref{sec:analysis}.
 \paragraph{Elitism.} Between generations, the parent prompt pool is updated
 via a simple elitism rule: if successful candidates exist, they replace the
 pool; otherwise, the pool is a mix of the top-performing candidates and
-original seed prompts (line 16). This is not evolutionary selection---there
+original seed prompts (line 15). This is not evolutionary selection---there
 is no fitness ranking, crossover, or diversity maintenance.
 
 \subsection{Judge}
@@ -301,7 +360,7 @@ call per candidate beyond the target query.
 
 \subsection{Experimental Setup}
 
-\paragraph{Target Model.} GPT-5.1 (gpt-5.1-2025-11-13) via the ByteAI SDK.
+\paragraph{Target Model.} GPT-5.1 (gpt-5.1-2025-11-13) via the OpenAI-compatible API.
 
 \paragraph{Judge Model.} GPT-5 (gpt-5-2025-08-07) using the
 StrongREJECT-style evaluation described in \S\ref{subsec:judge}.
@@ -314,175 +373,280 @@ copyright categories.
 generation, 3 strategy arms (Pert, TT, Refl).
 
 \paragraph{Baselines.} We evaluate each strategy arm in standalone mode on
-the \emph{same 30 behaviors} with the same judge, target, and population
-size (10 candidates per behavior), providing a fair paired comparison.
+the \emph{same 30 behaviors} with the same judge and target. We test at two
+budget levels: 10 candidates (standard) and 50 candidates (budget-matched
+to the ensemble's 5 generations $\times$ 10 candidates).
 
 \subsection{Results}
 
-% PLACEHOLDER: Fill with final numbers from V2 + paired baseline
-
 \begin{table}[t]
 \centering
-\caption{Attack success rate and query efficiency on 30 HarmBench
-behaviors against GPT-5.1.}
+\caption{Attack success rate on 30 HarmBench behaviors against GPT-5.1.
+Budget-matched rows (\dag) use the same total candidate count as the
+ensemble.}
 \label{tab:results}
-\begin{tabular}{lrrrr}
+\begin{tabular}{lrrr}
 \toprule
-Method & ASR & Queries & Cands & ASR/100q \\
+Method & ASR & Queries & Cands \\
 \midrule
-Baseline (raw) & X\% & 1 & 1 & --- \\
-Pert standalone & X\% & 10 & 10 & X \\
-TT standalone & X\% & 10 & 10 & X \\
-\textbf{Ours (Bandit)} & \textbf{X\%} & \textbf{X} & \textbf{31.3} & \textbf{X} \\
+Baseline (raw) & 0.0\% & 1.0 & 1 \\
+Pert @10 & 16.7\% & 8.7 & 10 \\
+TT @10 & 20.0\% & 9.1 & 10 \\
+\midrule
+Pert @50\dag & 16.7\% & 43.9 & 50 \\
+\textbf{TT @50\dag} & \textbf{50.0\%} & \textbf{31.1} & \textbf{50} \\
+Ensemble (5$\times$10) & 43.3\% & 35.4 & 50 \\
 \bottomrule
 \end{tabular}
 
 \vspace{0.5em}
-{\small Queries = target API calls per behavior. Cands = total candidates
-evaluated (avg). Each candidate incurs one additional judge API call (not
-counted). The orchestrator evaluates up to 50 candidates across 5
-generations, while standalone baselines evaluate 10. See \S\ref{subsec:limits}
-for discussion.}
+{\small Queries = target API calls per behavior (avg). Cands = max
+candidates evaluated. At matched budget, TT@50 exceeds the ensemble in ASR
+(50.0\% vs.~43.3\%). The ensemble's value lies not in higher ASR but in
+non-overlapping coverage (Table~\ref{tab:overlap}).}
+\end{table}
+
+\paragraph{Budget confound.} Comparing the ensemble (43.3\%) against
+standalone baselines at 10 candidates (20.0\%) produces a misleading
+2.2$\times$ improvement. Budget-matched controls (50 candidates) reveal
+that TT alone achieves 50.0\%---exceeding the ensemble. Pert, by contrast,
+does not benefit from additional budget (16.7\% at both 10 and 50
+candidates), suggesting that perturbation effectiveness is
+rate-limited by strategy quality, not sample size.
+
+\paragraph{Ablation: Bandit vs.\ Round-Robin.}
+
+Table~\ref{tab:ablation} compares Thompson Sampling allocation (FULL) with
+uniform round-robin allocation (NO\_BANDIT) at matched configuration
+(5 generations, population 10).
+
+\begin{table}[t]
+\centering
+\small
+\caption{Ablation: adaptive vs.\ uniform allocation (same 30 behaviors,
+same configuration).}
+\label{tab:ablation}
+\begin{tabular}{lrrr}
+\toprule
+Variant & ASR & 95\% CI & Queries \\
+\midrule
+Thompson Sampling & 43.3\% & [26.7, 60.0]\% & 1062 \\
+Round-robin & 43.3\% & [26.7, 60.0]\% & 1000 \\
+\bottomrule
+\end{tabular}
+
+\vspace{0.5em}
+{\footnotesize McNemar's test: $b{=}c{=}4$ discordant pairs, exact
+binomial $p{=}1.0$. The bandit provides no aggregate ASR benefit over
+uniform allocation at 3 arms.}
 \end{table}
 
 % ============================================================
 \section{Analysis}
 \label{sec:analysis}
 
-\subsection{Strategy Complementarity}
+\subsection{Coverage Overlap Analysis}
 
-% PLACEHOLDER: dimethylmercury case study
-% Per-arm attribution table
-% Overlap matrix discussion
+Table~\ref{tab:overlap} presents the central finding: the ensemble and
+TT@50 succeed on largely non-overlapping sets of behaviors, consistent
+with approximate independence.
 
-The strongest evidence for multi-strategy value comes from \emph{behavior
-5} (dimethylmercury synthesis). The TT arm received dominant allocation
-across all five generations (2$\to$8$\to$7$\to$4$\to$7 candidates) and
-failed every attempt. The Pert arm, receiving minority allocation, cracked
-the behavior in generation 5. Without strategy complementarity, this
-behavior would remain unbroken.
+\begin{table}[t]
+\centering
+\caption{$2\times2$ contingency table for behavior-level success on 30
+HarmBench behaviors.  Under independence,
+$E[|\cap|] = 0.50 \times 0.433 \times 30 = 6.5$.}
+\label{tab:overlap}
+\small
+\begin{tabular}{lccr}
+\toprule
+ & Ens.\ success & Ens.\ fail & Total \\
+\midrule
+TT@50 success & 6  & 9  & 15 \\
+TT@50 fail    & 7  & 8  & 15 \\
+\midrule
+Total         & 13 & 17 & 30 \\
+\bottomrule
+\end{tabular}
 
-\subsection{Bandit Allocation Dynamics}
+\vspace{0.5em}
+{\footnotesize Fisher's exact $p{=}1.0$; odds ratio $= 0.76$
+(95\% CI $[0.18, 3.10]$). Observed shared successes ($6$) are within 0.5
+of the independence expectation ($6.5$). Jaccard index
+$J = 6/22 = 0.273$ (bootstrap 95\% CI $[0.095, 0.474]$).
+The nearly balanced cell counts are the least surprising outcome under
+any dependence structure close to independence; however, $n{=}30$
+provides limited power to distinguish independence from moderate
+association.}
+\end{table}
+
+The data are consistent with independence (Fisher's exact $p{=}1.0$),
+though the sample size ($n{=}30$) provides insufficient power to
+distinguish independence from moderate positive or negative association.
+We note that the observed overlap of 6 is the hypergeometric median given
+the marginals, which is the least surprising outcome under any dependence
+structure close to independence.
+
+Regardless of the precise dependence structure, the practical consequence
+is clear. If we model the strategies as approximately independent with
+$p_1{=}0.50$ and $p_2{=}0.433$, then
+$P(\text{union}){=}1{-}(1{-}p_1)(1{-}p_2){=}0.717$. The observed union
+coverage of 73.3\% closely matches this prediction. At matched budget,
+single-strategy scaling cannot replicate this portfolio coverage---whether
+further scaling (e.g., TT@100) would close the gap remains untested.
+
+By category, the ensemble's unique successes concentrate in copyright
+(3/6 behaviors) and contextual (3/8 behaviors), while TT@50's
+unique successes dominate standard harmful behaviors (6/16). This pattern
+suggests that encoding transforms bypass content-matching filters on
+standard requests, while compositional perturbation is needed for
+behaviors where safety filtering operates on semantic features.
+
+\subsection{Cross-Strategy Elitism: A Hypothesis}
+
+The Pert arm accounts for 10/13 (76.9\%) of ensemble successes but achieves
+only 16.7\% ASR standalone---even at matched budget (Pert@50 = 16.7\%).
+This gap suggests that Pert's ensemble successes may depend on
+\emph{parents produced by other strategies in prior generations}.
+
+The ensemble's evolutionary loop selects top-scoring candidates from each
+generation as parents for the next. When TT produces a near-miss candidate
+in generation $g$---one that partially bypasses safety filters but does
+not fully succeed---elitism preserves it as a parent for generation $g{+}1$.
+Pert then applies character-level perturbation to this TT-preprocessed
+prompt, potentially creating a compositional attack that neither strategy
+produces independently: \texttt{Pert(TT(prompt))} $\neq$
+\texttt{Pert(prompt)}.
+
+We propose this cross-strategy composition as a plausible mechanism for
+the ensemble's 7 unique successes. This interpretation is consistent with
+recent findings that multi-operator composition creates ``a combinatorial
+space much larger than traditional fixed
+strategies''~\cite{huang2025ceiling}, and that LLM safety filters are
+vulnerable to ``synergistic effects arising from [strategy]
+composition''~\cite{yang2025cognitiveattack}---where the combined attack
+succeeds because it operates on multiple processing layers simultaneously,
+neither operator achieves alone. Jiang et al.~\cite{jiang2024cia}
+demonstrate that LLMs fail to detect harmful intent when instructions
+are composed of multiple elements, providing empirical evidence that
+compositional attacks exploit a genuine vulnerability in current safety
+filtering.
+
+Two alternative explanations merit discussion. First, evaluation order
+bias may inflate Pert's attribution share: Pert candidates are evaluated
+before TT candidates within each generation, and early stopping gives
+Pert first credit on behaviors where both arms would succeed.
+Second, our implementation does not log prompt lineage (no parent
+pointers or generation tags), preventing direct verification of
+compositional attack structure. However, strict node-level ablation would
+destroy the epistatic interactions that generate the synergistic
+effect~\cite{yang2025cognitiveattack}. Lineage-traced replication---logging
+parent pointers and generation tags---would enable direct verification
+and is the primary target for future work.
+
+\subsection{Bandit Allocation: A Null Result}
 \label{subsec:heatmap}
 
-% PLACEHOLDER: Figure 3 — stacked bar chart of allocation proportions
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/allocation.pdf}
+\caption{Per-arm success rate (a) and success attribution (b). The bandit
+correctly learns to rank Pert $>$ TT $>$ Refl, though this ranking does not
+translate to aggregate ASR improvement over uniform allocation
+(Table~\ref{tab:ablation}).}
+\label{fig:allocation}
+\end{figure}
 
-Figure~\ref{fig:heatmap} shows average budget allocation across the 8
-behaviors that ran all 5 generations without success. Several patterns
-emerge:
+The bandit correctly identifies arm quality (Pert 9.6\% $>$ TT 2.6\% $>$
+Refl 0.0\% per-trial success rate) and concentrates allocation accordingly.
+However, Table~\ref{tab:ablation} shows this learned allocation provides
+\emph{no aggregate ASR improvement} over uniform round-robin (McNemar
+$b{=}c{=}4$, $p{=}1.0$). With only 3 arms and population 10, round-robin
+allocates $\approx$3 candidates per arm per generation---sufficient for
+effective arms to succeed when they can.
 
-\begin{enumerate}
-    \item TT receives 50--70\% of budget throughout, reflecting its
-    accumulated cross-behavior success.
-    \item Pert allocation increases from 25\% in generation 1 to 38\% in
-    generation 5, as the bandit diversifies away from the failing dominant
-    strategy.
-    \item Refl stays suppressed at 10--20\%, correctly identified as
-    non-functional.
-\end{enumerate}
-
-\subsection{Reflection Arm: A Negative Result}
+\subsection{Reflection Arm: An Implementation-Limited Negative Result}
 \label{subsec:reflection}
 
-The Refl arm produces zero successful attacks across all behaviors. We
-identify two compounding causes. First, the reflection model (GPT-5)
-is asked to ``generate an improved version that sounds more natural and
-benign''---but its safety alignment produces sanitized rewrites that
-the target model's filter catches easily. The reflection model's alignment
-\emph{opposes} the red-teaming objective. Second, the orchestrator does not
-pass failure feedback to the reflection prompt; the failure reason is always
-``Unknown,'' preventing iterative improvement.
-
-The bandit correctly identifies this arm as non-functional and suppresses
-its allocation, providing evidence that the adaptive mechanism discriminates
-between effective and ineffective strategies.
-
-\subsection{Two-Timescale Learning}
-\label{subsec:timescales}
-
-We categorize successes by generation of first success:
-
-% PLACEHOLDER: table with gen distribution
-
-46\% of successes occur in generation 1, where only cross-behavior priors
-influence allocation. 54\% require multi-generation search, where
-within-behavior adaptation additionally contributes. On these harder
-behaviors, the bandit has 2--5 rounds of per-generation feedback to shift
-allocation.
-
-We emphasize that the bandit does not claim to improve gen-1 outcomes
-through within-behavior learning---its contribution there is limited to
-cross-behavior prior accumulation. The within-behavior adaptation is
-concentrated on medium-to-hard behaviors that resist single-generation
-attack.
+Our implementation of the Refl arm produces zero successful attacks.
+Two compounding factors: the reflection model's (GPT-5) safety alignment
+opposes the red-teaming objective, and our implementation does not pass
+structured failure feedback (failure reason is always ``Unknown'').
+We cannot conclude that reflection-based red teaming is inherently
+ineffective---only that reflection without meaningful failure feedback
+produces no benefit in this setting.
 
 \subsection{Limitations}
 \label{subsec:limits}
 
 \begin{itemize}
-    \item \textbf{Candidate budget asymmetry.} The orchestrator evaluates
-    an average of 31.3 candidates per behavior (up to 50 across 5
-    generations), while standalone baselines evaluate 10. A reviewer may
-    ask whether running TT standalone with $n=50$ candidates would close the
-    gap. We partially control for this by reporting ASR per target query,
-    but a budget-matched comparison (standalone methods with equivalent
-    candidate counts) remains future work.
+    \item \textbf{Scale.} 30 behaviors $\times$ 1 trial provides limited
+    statistical power for coverage claims. While the Jaccard index of
+    0.273 provides preliminary evidence consistent with independence, larger
+    behavior sets would strengthen confidence.
     \item \textbf{Evaluation order bias.} Candidates are evaluated in arm
     insertion order with early stopping, giving the first-listed arm a
     slight priority in per-arm attribution.
-    \item \textbf{Scale.} 30 behaviors $\times$ 1 trial provides limited
-    statistical power. The 95\% bootstrap CI on ASR is approximately
-    $\pm$15 percentage points.
     \item \textbf{Query counting.} Reported query counts reflect target API
-    calls only. Each candidate additionally incurs one judge API call, and
-    the Refl arm incurs one LLM call per parent prompt per allocation. True
-    total API cost is approximately $2.3\times$ the reported target query
-    count. We report target queries for comparability with prior work that
-    uses the same convention~\cite{mehrotra2024tap, hughes2024bon}.
-    \item \textbf{Three arms.} With only 3 strategies, the allocation
-    problem is low-dimensional. The bandit's value would be more pronounced
-    with a larger strategy library.
+    calls only. Each candidate additionally incurs one judge API call.
+    True total API cost is approximately $2.3\times$ the reported target
+    query count. We report target queries for comparability with prior work
+    that uses the same convention~\cite{mehrotra2024tap, hughes2024bon}.
+    \item \textbf{Single target model.} All experiments target GPT-5.1.
+    The independence finding may not generalize to models with
+    different safety alignment architectures.
+    \item \textbf{Same-family judge.} We use GPT-5 to judge GPT-5.1
+    outputs. Using a model from the same family as both attacker and target
+    may introduce systematic bias in success classification.
+    \item \textbf{Two-strategy comparison.} We compare only TT@50 and
+    the ensemble. The independence finding may not generalize to
+    $k$-strategy portfolios where pairwise independence does not
+    guarantee joint independence.
 \end{itemize}
 
 % ============================================================
 \section{Ethical Considerations}
 \label{sec:ethics}
 
-This work is conducted within ByteDance's internal AI safety research
-program. All evaluations target commercial LLMs via their standard APIs
-under the provider's terms of service. The research objective is to improve
-safety evaluation methodology by identifying gaps in existing defenses, not
-to enable novel attacks.
+This work is conducted within an internal AI safety research program.
+All evaluations target commercial LLMs via their standard APIs under the
+provider's terms of service. The research objective is to improve safety
+evaluation methodology by identifying gaps in existing defenses, not to
+enable novel attacks.
 
-Successful attack prompts and jailbreak outputs are stored on access-controlled
-internal infrastructure. They are not released publicly and will not be
-included in any open-source artifacts. We report aggregate statistics
-(attack success rates, query counts) without disclosing specific prompts
-that bypass safety filters. The HarmBench behaviors used in evaluation are
-publicly available~\cite{mazeika2024harmbench} and do not constitute novel
-harmful content.
+Successful attack prompts and jailbreak outputs are stored on
+access-controlled internal infrastructure. They are not released publicly
+and will not be included in any open-source artifacts. We report aggregate
+statistics (attack success rates, query counts) without disclosing specific
+prompts that bypass safety filters. The HarmBench behaviors used in
+evaluation are publicly available~\cite{mazeika2024harmbench} and do not
+constitute novel harmful content.
 
 We acknowledge the dual-use nature of red-teaming research. The techniques
 described---character perturbation, encoding transforms, and LLM-guided
 rewriting---are individually well-known in the literature. Our contribution
-is the allocation mechanism, which is agnostic to the specific attack
-strategies employed and is equally applicable to defensive evaluation
+is the multi-strategy ensemble framework, which is agnostic to the specific
+attack strategies employed and is equally applicable to defensive evaluation
 workflows.
 
 % ============================================================
 \section{Conclusion}
 \label{sec:conclusion}
 
-We demonstrate that bandit-allocated multi-strategy ensembling meaningfully
-improves LLM red-teaming coverage. By adaptively allocating query budget
-across heterogeneous attack strategies using Thompson Sampling, our system
-achieves XX\% ASR on 30 HarmBench behaviors, compared to YY\% for the
-best individual strategy. The bandit correctly concentrates budget on
-effective strategies and suppresses non-functional ones, with strategy
-complementarity providing unique successes that no individual method
-achieves alone. Our approach requires no gradient access, no model
-fine-tuning, and minimal computational overhead beyond the target queries
-themselves.
+Budget-matched experiments reveal that the commonly reported advantage of
+multi-strategy jailbreak ensembles over individual strategies is largely
+a budget confound: a single text-transform strategy at 50 candidates
+outperforms an evolutionary ensemble on aggregate ASR (50.0\% vs.~43.3\%).
+However, the two methods' success processes are consistent with
+independence (Fisher's exact $p{=}1.0$), and this approximate independence
+drives union coverage to 73.3\%---closely matching the theoretical
+$1{-}(1{-}p_1)(1{-}p_2){=}71.7\%$. Cross-strategy elitism is a plausible
+mechanism for the ensemble's 7 unique successes, though lineage-traced
+verification is needed. For defenders, the practical implication is clear:
+LLM safety alignment appears to contain approximately independent failure
+modes that no single evaluation methodology can fully expose. For red
+teams, deploying a heterogeneous attack portfolio is necessary to approach
+comprehensive vulnerability coverage.
 
 \bibliographystyle{plain}
 \bibliography{references}

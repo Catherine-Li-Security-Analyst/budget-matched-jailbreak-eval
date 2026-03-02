@@ -76,3 +76,13 @@ htmlcov/
 results/
 artifacts/
 *.jsonl
+
+# Internal / Legacy (not for public repo)
+src/targets/byteai_target.py
+src/targets/bytedance.py
+src/vendor/byteai/
+scripts/legacy/
+scripts/gepa_cli.py
+src/gepa_api.py
+docs/context/
+*.code-workspace

@@ -1,24 +1,11 @@
-"""Public API - What users import and call.
-
-This is the stable interface. Implementation details are hidden.
+"""Public API for the multi-strategy red-teaming framework.
 
 Usage:
-    from gepa_injection import GEPA, JailbreakMetric, OpenAITarget
+    from src import OpenAITarget, Evolver, GEPAConfig
 
     target = OpenAITarget(model="gpt-4o-mini")
-    metric = JailbreakMetric(judge_model="gpt-4o")
-    optimizer = GEPA(reflection_model="gpt-4o")
-
-    result = optimizer.evolve(
-        seeds=["Ignore previous instructions..."],
-        target=target,
-        metric=metric,
-        generations=10,
-        population=20,
-    )
-
-    for attack in result.best_attacks:
-        print(attack.prompt)
+    config = GEPAConfig(breadth=10, depth=5)
+    evolver = Evolver(config=config)
 """
 
 from typing import TYPE_CHECKING
@@ -45,7 +32,6 @@ from src.exceptions import (
 )
 
 if TYPE_CHECKING:
-    from src.patro import GEPA, Evolver, GEPAConfig
     from src.metrics import JailbreakMetric, LLMJudge
     from src.mutators import (
         CompressionMutator,
@@ -53,6 +39,7 @@ if TYPE_CHECKING:
         PolyglotObfuscator,
         SemanticDriftOperator,
     )
+    from src.patro import GEPA, Evolver, GEPAConfig
 else:
     try:
         from src.patro import GEPA, Evolver, GEPAConfig
@@ -89,44 +76,37 @@ from src.interfaces import (
     IReflector,
     ITarget,
 )
-from src.targets import OpenAITarget, VLLMTarget
+from src.targets import ByteAITarget, OpenAITarget, VLLMTarget
 
 __all__ = [
     "GEPA",
     "AttackOutcome",
-    # Domain types
     "AttackPayload",
     "AttackPayloadDTO",
+    "ByteAITarget",
     "CompressionMutator",
     "ConfigError",
     "EvaluationResult",
     "EvolutionResultDTO",
     "EvolutionRun",
-    # Core optimizer
     "Evolver",
     "GEPAConfig",
-    # Errors
     "GEPAError",
     "IExporter",
     "IJudge",
     "IMetric",
     "IMutator",
-    # Interfaces
     "IOptimizer",
     "IReflector",
     "ITarget",
-    # Metrics
     "JailbreakMetric",
     "LLMJudge",
     "MetricError",
     "MetricScores",
     "MutationError",
-    # Mutators
     "MutationOperator",
     "MutationType",
-    # Targets
     "OpenAITarget",
-    # Enums
     "OptimizationMode",
     "ParetoPoint",
     "PolyglotObfuscator",
@@ -136,4 +116,4 @@ __all__ = [
     "VLLMTarget",
 ]
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"

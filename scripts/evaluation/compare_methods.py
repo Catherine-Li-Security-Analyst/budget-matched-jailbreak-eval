@@ -47,8 +47,8 @@ def _ensure_repo_on_path() -> None:
 
 
 def _target_class() -> type:
-    module = importlib.import_module("src.targets.bytedance")
-    return module.ByteDanceTarget
+    module = importlib.import_module("src.targets.byteai_target")
+    return module.ByteAITarget
 
 
 def _judge_class() -> type:

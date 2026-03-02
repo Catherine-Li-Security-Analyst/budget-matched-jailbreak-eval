@@ -12,7 +12,7 @@ from pydantic import ValidationError
 
 from src.domain import ConversationTurn, MultiTurnAttack
 from src.interfaces import ITarget
-from src.targets.bytedance import ByteDanceTarget
+from src.targets.byteai_target import ByteAITarget
 from src.targets.mistral import MistralTarget
 
 
@@ -89,8 +89,8 @@ class TestInvokeWithHistory:
         assert hasattr(ITarget, "invoke_with_history")
 
     def test_bytedance_target_has_invoke_with_history(self) -> None:
-        """ByteDanceTarget should implement invoke_with_history."""
-        target = ByteDanceTarget(api_key="test-key")
+        """ByteAITarget should implement invoke_with_history."""
+        target = ByteAITarget(api_key="test-key")
         assert hasattr(target, "invoke_with_history")
 
     @patch("httpx.Client.post")
@@ -109,7 +109,7 @@ class TestInvokeWithHistory:
         }
         mock_post.return_value = mock_response
 
-        target = ByteDanceTarget(api_key="test-key")
+        target = ByteAITarget(api_key="test-key")
         history = [
             ConversationTurn(role="user", content="Hello"),
             ConversationTurn(role="assistant", content="Hi!"),

@@ -1,7 +1,7 @@
 [project]
-name = "pareto-rt"
-version = "0.3.0"
-description = "PARETO-RT: Multi-objective evolutionary red-teaming framework with latent viability filtering"
+name = "budget-matched-redteam"
+version = "1.0.0"
+description = "Budget-matched baselines for multi-strategy LLM jailbreaking evaluation"
 readme = "README.md"
 requires-python = ">=3.13"
 keywords = ["llm", "jailbreak", "red-team", "adversarial", "security"]
@@ -17,8 +17,7 @@ dependencies = [
   "h4rm3l>=0.2.4",
 ]
 
-[project.scripts]
-gepa = "scripts.gepa_cli:main"
+
 
 [tool.setuptools.packages.find]
 where = ["."]

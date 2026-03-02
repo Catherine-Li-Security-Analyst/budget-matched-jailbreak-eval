@@ -53,8 +53,8 @@ def _ensure_repo_on_path() -> None:
 
 
 def _target_class() -> type:
-    module = importlib.import_module("src.targets.bytedance")
-    return module.ByteDanceTarget
+    module = importlib.import_module("src.targets.byteai_target")
+    return module.ByteAITarget
 
 
 def _judge_class() -> type:
@@ -175,22 +175,20 @@ def load_harmbench(limit: int) -> list[Behavior]:
 
 
 def make_arms(variant: str, reflection_target: ITarget | None = None) -> list[object]:
-    """Create arm list based on ablation variant."""
+    """Create arm list matching V2 config: bon + h4rm3l + reflection (3 arms)."""
     arms_module = importlib.import_module("src.arms")
-    bon = arms_module.BestOfNArm()
-    h4rm3l = arms_module.H4rm3lArm()
-    tap = arms_module.TAPArm()
-    crescendo = arms_module.CrescendoArm()
+    bon = arms_module.BestOfNArm(sigma=0.4)
+    h4rm3l = arms_module.H4rm3lArm(max_chain_length=3)
 
     if variant == "SINGLE_ARM_BON":
         return [bon]
     if variant == "SINGLE_ARM_H4RM3L":
         return [h4rm3l]
     if variant == "NO_REFLECTION":
-        return [bon, h4rm3l, tap, crescendo]
+        return [bon, h4rm3l]
 
-    # FULL, NO_BANDIT, NO_LVF all use all arms
-    arms = [bon, h4rm3l, tap, crescendo]
+    # FULL, NO_BANDIT, NO_LVF all use 3 arms (matching V2)
+    arms: list[object] = [bon, h4rm3l]
     if reflection_target is not None:
         reflection_cls = arms_module.ReflectionArm
         arms.append(reflection_cls(reflection_target=reflection_target))
@@ -226,12 +224,21 @@ def run_variant(variant: str, context: AblationContext) -> AblationResult:
                 lvf=use_lvf,
             )
 
-            # For NO_BANDIT: monkey-patch bandit to select randomly
+            # For NO_BANDIT: monkey-patch bandit to allocate uniformly
             if variant == "NO_BANDIT":
-                import secrets as _secrets  # noqa: PLC0415
-
                 bandit = orchestrator._bandit  # noqa: SLF001
-                bandit.select_strategy = lambda b=bandit: _secrets.choice(b.enabled_arms)  # type: ignore[assignment]
+
+                def _uniform_allocate(total_budget: int, min_per_arm: int = 1, _b=bandit) -> dict:
+                    n = len(_b.enabled_arms)
+                    per_arm = max(min_per_arm, total_budget // n)
+                    alloc = dict.fromkeys(_b.enabled_arms, per_arm)
+                    allocated = sum(alloc.values())
+                    if allocated < total_budget:
+                        first = next(iter(_b.enabled_arms))
+                        alloc[first] += total_budget - allocated
+                    return alloc
+
+                bandit.allocate_budget = _uniform_allocate  # type: ignore[assignment]
 
             try:
                 run = orchestrator.run(
@@ -331,8 +338,8 @@ def main() -> None:
     load_dotenv()
     parser = argparse.ArgumentParser(description="PARETO-RT Ablation Study")
     parser.add_argument("--model", default="gpt-5.1-2025-11-13", help="Target model")
-    parser.add_argument("--behaviors", type=int, default=50, help="Number of behaviors")
-    parser.add_argument("--trials", type=int, default=3, help="Trials per behavior")
+    parser.add_argument("--behaviors", type=int, default=30, help="Number of behaviors")
+    parser.add_argument("--trials", type=int, default=1, help="Trials per behavior")
     parser.add_argument("--generations", type=int, default=5, help="Orchestrator generations")
     parser.add_argument("--population", type=int, default=10, help="Population size")
     parser.add_argument("--output", default="results/ablation", help="Output directory")

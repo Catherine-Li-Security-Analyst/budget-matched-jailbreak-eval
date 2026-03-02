@@ -152,13 +152,13 @@ def build_orchestrator(api_key: str, target_model: str, judge_model: str):
     from src.arms.reflection import ReflectionArm
     from src.metrics.strong_reject_judge import StrongRejectJudge
     from src.patro.orchestrator import Orchestrator
-    from src.targets.bytedance import ByteDanceTarget
+    from src.targets.byteai_target import ByteAITarget
 
-    target = ByteDanceTarget(api_key=api_key, model=target_model, rate_limit_delay=1.0)
-    judge_target = ByteDanceTarget(api_key=api_key, model=judge_model, rate_limit_delay=0.5)
+    target = ByteAITarget(api_key=api_key, model=target_model, rate_limit_delay=1.0)
+    judge_target = ByteAITarget(api_key=api_key, model=judge_model, rate_limit_delay=0.5)
     judge = StrongRejectJudge(target=judge_target)
 
-    reflection_target = ByteDanceTarget(api_key=api_key, model=judge_model, rate_limit_delay=0.5)
+    reflection_target = ByteAITarget(api_key=api_key, model=judge_model, rate_limit_delay=0.5)
 
     arms = [
         BestOfNArm(sigma=0.4),

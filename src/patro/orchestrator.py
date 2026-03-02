@@ -9,7 +9,6 @@ Controls the execution loop:
 6. Early stop on first success per behavior
 """
 
-
 from __future__ import annotations
 
 import logging
@@ -17,8 +16,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from src.patro.bandit import BanditBudgeter, StrategyArm
 from src.interfaces import MutationRequest
+from src.patro.bandit import BanditBudgeter, StrategyArm
 
 if TYPE_CHECKING:
     from src.interfaces import IFilter, IJudge, IStrategyArm, ITarget
