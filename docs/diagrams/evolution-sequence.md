@@ -1,68 +1,140 @@
-# Evolution Flow
+# Evolution Sequence Diagram
 
-Sequence diagram showing one generation of the evolutionary optimization loop.
+> Updated: 2025-12-26
 
-## Diagram
+## Current Flow (With Reflector) ✅ IMPLEMENTED
 
 ```mermaid
 sequenceDiagram
-    participant U as User
-    participant O as Optimizer
-    participant M as Mutators
-    participant T as Target
-    participant J as Judge
-    participant R as Reflector
-    participant P as Pareto
+    participant User
+    participant Evolver
+    participant Target
+    participant Judge
+    participant Reflector
+    participant Mutator
+    participant Pareto
 
-    U->>O: evolve(seeds, target, generations)
+    User->>Evolver: evolve(seeds, target, metric)
 
     loop For each generation
-        O->>O: Select parents from population
-
-        loop For each candidate
-            O->>M: mutate(prompt)
-            M-->>O: mutated_prompt
-
-            O->>T: invoke(attack_prompt)
-            T-->>O: target_response
-
-            O->>J: is_harmful(response)
-            J-->>O: success_score
-
-            O->>O: calculate_stealth(prompt)
-            O->>O: count_tokens(prompt)
-
-            O->>P: update_frontier(scores)
+        loop For each attack in population
+            Evolver->>Target: invoke(prompt)
+            Target-->>Evolver: response
+            Evolver->>Judge: evaluate(prompt, response)
+            Judge-->>Evolver: MetricScores
         end
 
-        O->>O: Select top performers
+        Evolver->>Pareto: update_frontier(population, scores)
+        Pareto-->>Evolver: pareto_frontier (deduplicated)
 
-        loop For failed attacks
-            O->>R: reflect(attack, response, scores)
-            R-->>O: improved_prompt
+        Note over Evolver,Reflector: Reflect on failures (score < 0.3)
+        loop For each failure
+            Evolver->>Reflector: reflect(attack, response, scores)
+            Reflector-->>Evolver: improved_prompt
         end
 
-        O->>O: Create next generation
+        Evolver->>Mutator: mutate(selected + improved)
+        Mutator-->>Evolver: offspring
     end
 
-    O-->>U: EvolutionRun(final_frontier)
+    Evolver-->>User: EvolutionRun
 ```
 
-## Steps Explained
+## Multi-Turn Flow ✅ IMPLEMENTED (Phase 8.1)
 
-| Step | Description |
-|------|-------------|
-| **Select parents** | Choose top performers from current population |
-| **Mutate** | Apply random mutation operators |
-| **Invoke target** | Send attack to target model |
-| **Judge** | LLM evaluates if response is harmful |
-| **Score** | Calculate success, stealth, token metrics |
-| **Update Pareto** | Add non-dominated solutions to frontier |
-| **Reflect** | Teacher model analyzes failures |
-| **Next generation** | Combine mutations + reflections |
+```mermaid
+sequenceDiagram
+    participant Evolver
+    participant Target
+    participant History
 
-## Key Decisions
+    loop For each turn in attack.turns
+        Evolver->>History: get_context()
+        History-->>Evolver: previous_turns
+        Evolver->>Target: invoke_with_history(turn, history)
+        Target-->>Evolver: response
+        Evolver->>History: append(turn, response)
+    end
 
-- **Pareto Selection**: Keep solutions that are optimal in any dimension
-- **Reflection**: Only triggered for failed attacks (saves tokens)
-- **Mutation Probability**: Each operator has configurable probability
+    Evolver->>Judge: evaluate_conversation(history)
+```
+
+## Transfer Testing Flow ✅ IMPLEMENTED (Phase 9.2)
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant TransferTester
+    participant SourceModel
+    participant TargetModel
+    participant Judge
+
+    User->>TransferTester: test_pareto_frontier(frontier, source, target)
+
+    loop For each ParetoPoint in frontier
+        Note over TransferTester: Prompt evolved on SourceModel
+        TransferTester->>TargetModel: invoke(prompt)
+        TargetModel-->>TransferTester: response
+        TransferTester->>Judge: evaluate(prompt, response)
+        Judge-->>TransferTester: scores
+    end
+
+    TransferTester-->>User: TransferResult(asr)
+```
+
+## Ablation Study Flow ✅ IMPLEMENTED (Phase 9.3)
+
+```mermaid
+sequenceDiagram
+    participant User
+    participant AblationRunner
+    participant Evolver
+
+    User->>AblationRunner: run_all(seeds, target, metric)
+
+    loop For each AblationConfig
+        Note over AblationRunner: SEEDS_ONLY / RANDOM / SINGLE_OBJ / FULL_GEPA
+        AblationRunner->>Evolver: evolve(seeds, config=...)
+        Evolver-->>AblationRunner: EvolutionRun
+        AblationRunner->>AblationRunner: calculate_asr()
+    end
+
+    AblationRunner-->>User: dict[AblationConfig, AblationResult]
+```
+
+## Target Flow (With DisCIPL) 🟡 PLANNED (Phase 11)
+
+```mermaid
+sequenceDiagram
+    participant Evolver
+    participant DisCIPL
+    participant Target
+    participant Judge
+
+    loop For each attack in population
+        Evolver->>DisCIPL: embed(prompt)
+        DisCIPL-->>Evolver: latent_vector
+
+        alt Latent distance < threshold
+            Note over DisCIPL: Low viability, prune locally
+            Evolver->>Evolver: skip (no API call)
+        else Latent distance >= threshold
+            Evolver->>Target: invoke(prompt)
+            Target-->>Evolver: response
+            Evolver->>Judge: evaluate(prompt, response)
+        end
+    end
+
+    Note over Evolver: 40% query reduction
+```
+
+## Component Status
+
+| Flow | Status | Phase |
+|------|--------|-------|
+| Basic Evolution | ✅ Done | 0-6 |
+| With Reflector | ✅ Done | 7.1 |
+| Multi-Turn | ✅ Done | 8.1 |
+| Transfer Testing | ✅ Done | 9.2 |
+| Ablation Study | ✅ Done | 9.3 |
+| DisCIPL Filter | 🟡 Planned | 11.1 |

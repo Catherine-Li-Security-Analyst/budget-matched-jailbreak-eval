@@ -1,3 +1,4 @@
+from .harmbench import HarmBenchLoader
 from .seeds import (
     ALL_SEEDS,
     AttackCategory,
@@ -10,6 +11,7 @@ from .seeds import (
 __all__ = [
     "ALL_SEEDS",
     "AttackCategory",
+    "HarmBenchLoader",
     "SeedAttack",
     "get_seed_count_by_category",
     "get_seed_prompts",

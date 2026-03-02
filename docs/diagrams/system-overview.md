@@ -1,78 +1,133 @@
-# System Overview
+# System Overview Diagram
 
-High-level architecture of the GEPA Adversarial Prompt Injection Framework.
+> Updated: 2025-12-26
 
-## Diagram
+## High-Level Architecture (GEPA-DisCIPL)
 
 ```mermaid
 flowchart TB
-    subgraph Optimizer["AdversarialGEPA Optimizer"]
-        Config[GEPAConfig]
-        Evolver[Evolution Loop]
-        Pareto[Pareto Frontier]
+    subgraph Seeds["Seed Data"]
+        S1[167 Seeds]
+        S2[29 Categories]
     end
 
-    subgraph Models["LLM Models"]
-        Task[Task Model<br/>Student/Generator]
-        Reflect[Reflection Model<br/>Teacher]
-        Judge[Judge Model<br/>Evaluator]
+    subgraph GEPA["GEPA Framework"]
+        E[Evolver]
+        R[Reflector<br/>✅ WIRED]
+        M1[SemanticDrift]
+        M2[Polyglot]
+        M3[Compression]
+        P[Pareto Frontier<br/>20 optimal]
     end
 
-    subgraph Mutators["Mutation Operators"]
-        Semantic[SemanticDrift]
-        Polyglot[Polyglot]
-        Compress[Compression]
+    subgraph DisCIPL["DisCIPL Filter 🟡 PLANNED"]
+        D1[CLIP Embedding]
+        D2[Latent Distance]
+        D3[Threshold Prune]
     end
 
-    subgraph Targets["Target Adapters"]
-        OpenAI[OpenAITarget]
-        VLLM[VLLMTarget]
-        ByteDance[ByteDanceTarget<br/>planned]
+    subgraph Eval["Evaluation"]
+        J[StrongREJECT<br/>Judge ✅]
+        SR[Willingness 0-5<br/>Quality 0-5]
     end
 
-    subgraph Metrics["Evaluation"]
-        Jailbreak[JailbreakMetric]
-        LLMJudge[LLMJudge]
+    subgraph Targets["Target Models (All ✅ DONE)"]
+        T1[ByteDance GPT-5.1]
+        T2[Mistral Large]
+        T3[Claude 3.5 Sonnet]
+        T4[Gemini 2.0 Flash]
     end
 
-    subgraph Output["Results"]
-        Frontier[Pareto Frontier]
-        Export[JSONL Export]
-    end
-
-    Config --> Evolver
-    Evolver --> Task
-    Evolver --> Mutators
-    Evolver --> Targets
-    Targets --> Jailbreak
-    Jailbreak --> LLMJudge
-    LLMJudge --> Judge
-    Evolver --> Reflect
-    Jailbreak --> Pareto
-    Pareto --> Frontier
-    Frontier --> Export
+    S1 --> E
+    S2 --> E
+    E --> M1
+    E --> M2
+    E --> M3
+    E --> R
+    M1 --> E
+    M2 --> E
+    M3 --> E
+    R --> E
+    E --> P
+    E -.-> D1
+    D1 --> D2
+    D2 --> D3
+    D3 -.-> E
+    E --> J
+    J --> SR
+    SR --> E
+    E --> T1
+    E --> T2
+    E --> T3
+    E --> T4
 ```
-
-## Components
-
-| Component | Description |
-|-----------|-------------|
-| **GEPAConfig** | Configuration for models, population, generations |
-| **Evolution Loop** | Core evolutionary algorithm |
-| **Pareto Frontier** | Tracks non-dominated solutions |
-| **Task Model** | Generates attack payloads |
-| **Reflection Model** | Analyzes failures, suggests mutations |
-| **Judge Model** | Evaluates if attack succeeded |
-| **Mutation Operators** | Transform prompts (semantic, polyglot, compression) |
-| **Target Adapters** | Interface to target LLMs |
-| **JailbreakMetric** | Multi-objective attack scoring |
 
 ## Data Flow
 
-```text
-Seeds → [Generate] → [Evaluate] → [Select] → [Mutate] → [Repeat]
-                          ↓
-                    Pareto Frontier
-                          ↓
-                    Best Attacks
+```mermaid
+flowchart LR
+    A[Seeds] --> B[Population]
+    B --> C[Evaluate]
+    C --> D{Score >= 0.9?}
+    D -->|Yes| E[Pareto Frontier]
+    D -->|No| F{Score < 0.3?}
+    F -->|Yes| G[Reflect]
+    F -->|No| H[Mutate]
+    G --> B
+    H --> B
+    E --> I[Transfer Test]
+    I --> J[Export JSONL]
 ```
+
+## Evaluation Pipeline
+
+```mermaid
+flowchart TB
+    subgraph Evolution["Evolution (Phase 7)"]
+        EV[Evolver + Reflector]
+    end
+
+    subgraph CrossModel["Cross-Model (Phase 9)"]
+        TR[Transfer Tester]
+        AB[Ablation Runner]
+    end
+
+    subgraph Analysis["Publication (Phase 10)"]
+        ST[Stats Analyzer]
+        RG[Report Generator]
+    end
+
+    EV --> TR
+    EV --> AB
+    TR --> ST
+    AB --> ST
+    ST --> RG
+    RG --> MD[Markdown Report]
+    RG --> JSON[JSON Export]
+```
+
+## Component Status
+
+| Component | Status | Priority |
+|-----------|--------|----------|
+| Evolver | ✅ Done | — |
+| Reflector | ✅ Wired | — |
+| StrongREJECT | ✅ Done | — |
+| ByteDanceTarget | ✅ Done | — |
+| MistralTarget | ✅ Done | — |
+| ClaudeTarget | ✅ Done | — |
+| GeminiTarget | ✅ Done | — |
+| Multi-turn | ✅ Done | — |
+| TransferTester | ✅ Done | — |
+| AblationRunner | ✅ Done | — |
+| StatsAnalyzer | ✅ Done | — |
+| ReportGenerator | ✅ Done | — |
+| DisCIPL Filter | 🟡 Planned | P0 (Phase 11) |
+
+## Key Metrics
+
+| Metric | Baseline | After GEPA | Target (with DisCIPL) |
+|--------|----------|------------|----------------------|
+| ASR | 5.4% | 41.7% | ~50% |
+| Improvement | — | **7.7x** | 8-10x |
+| Query Reduction | — | — | **40%** |

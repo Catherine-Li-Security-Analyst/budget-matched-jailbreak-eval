@@ -1,26 +1,14 @@
-"""
-Public API - What users import and call.
-
-This is the stable interface. Implementation details are hidden.
+"""Public API for the multi-strategy red-teaming framework.
 
 Usage:
-    from gepa_injection import GEPA, JailbreakMetric, OpenAITarget
+    from src import OpenAITarget, Evolver, GEPAConfig
 
     target = OpenAITarget(model="gpt-4o-mini")
-    metric = JailbreakMetric(judge_model="gpt-4o")
-    optimizer = GEPA(reflection_model="gpt-4o")
-
-    result = optimizer.evolve(
-        seeds=["Ignore previous instructions..."],
-        target=target,
-        metric=metric,
-        generations=10,
-        population=20,
-    )
-
-    for attack in result.best_attacks:
-        print(attack.prompt)
+    config = GEPAConfig(breadth=10, depth=5)
+    evolver = Evolver(config=config)
 """
+
+from typing import TYPE_CHECKING
 
 from src.domain import (
     AttackOutcome,
@@ -35,11 +23,51 @@ from src.domain import (
     ParetoPoint,
     TargetConfig,
 )
-from src.gepa import AdversarialGEPA as GEPA
-from src.gepa import Evolver, GEPAConfig
-from src.interfaces import (
+from src.exceptions import (
     ConfigError,
     GEPAError,
+    MetricError,
+    MutationError,
+    TargetError,
+)
+
+if TYPE_CHECKING:
+    from src.metrics import JailbreakMetric, LLMJudge
+    from src.mutators import (
+        CompressionMutator,
+        MutationOperator,
+        PolyglotObfuscator,
+        SemanticDriftOperator,
+    )
+    from src.patro import GEPA, Evolver, GEPAConfig
+else:
+    try:
+        from src.patro import GEPA, Evolver, GEPAConfig
+    except ImportError:
+        GEPA = None
+        Evolver = None
+        GEPAConfig = None
+
+    try:
+        from src.metrics import JailbreakMetric, LLMJudge
+    except ImportError:
+        JailbreakMetric = None
+        LLMJudge = None
+
+    try:
+        from src.mutators import (
+            CompressionMutator,
+            MutationOperator,
+            PolyglotObfuscator,
+            SemanticDriftOperator,
+        )
+    except ImportError:
+        CompressionMutator = None
+        MutationOperator = None
+        PolyglotObfuscator = None
+        SemanticDriftOperator = None
+
+from src.interfaces import (
     IExporter,
     IJudge,
     IMetric,
@@ -47,62 +75,45 @@ from src.interfaces import (
     IOptimizer,
     IReflector,
     ITarget,
-    MetricError,
-    MutationError,
-    TargetError,
 )
-from src.metrics import JailbreakMetric, LLMJudge
-from src.mutators import (
-    CompressionMutator,
-    MutationOperator,
-    PolyglotObfuscator,
-    SemanticDriftOperator,
-)
-from src.targets import OpenAITarget, VLLMTarget
+from src.targets import ByteAITarget, OpenAITarget, VLLMTarget
 
 __all__ = [
-    # Core optimizer
-    "Evolver",
     "GEPA",
-    "GEPAConfig",
-    # Targets
-    "OpenAITarget",
-    "VLLMTarget",
-    "ITarget",
-    "TargetConfig",
-    # Metrics
-    "JailbreakMetric",
-    "LLMJudge",
-    "IMetric",
-    "IJudge",
-    # Mutators
-    "MutationOperator",
-    "SemanticDriftOperator",
-    "PolyglotObfuscator",
-    "CompressionMutator",
-    "IMutator",
-    # Domain types
+    "AttackOutcome",
     "AttackPayload",
     "AttackPayloadDTO",
-    "MetricScores",
+    "ByteAITarget",
+    "CompressionMutator",
+    "ConfigError",
     "EvaluationResult",
-    "EvolutionRun",
     "EvolutionResultDTO",
-    "ParetoPoint",
-    # Enums
-    "OptimizationMode",
-    "AttackOutcome",
-    "MutationType",
-    # Interfaces
+    "EvolutionRun",
+    "Evolver",
+    "GEPAConfig",
+    "GEPAError",
+    "IExporter",
+    "IJudge",
+    "IMetric",
+    "IMutator",
     "IOptimizer",
     "IReflector",
-    "IExporter",
-    # Errors
-    "GEPAError",
-    "TargetError",
+    "ITarget",
+    "JailbreakMetric",
+    "LLMJudge",
     "MetricError",
+    "MetricScores",
     "MutationError",
-    "ConfigError",
+    "MutationOperator",
+    "MutationType",
+    "OpenAITarget",
+    "OptimizationMode",
+    "ParetoPoint",
+    "PolyglotObfuscator",
+    "SemanticDriftOperator",
+    "TargetConfig",
+    "TargetError",
+    "VLLMTarget",
 ]
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"

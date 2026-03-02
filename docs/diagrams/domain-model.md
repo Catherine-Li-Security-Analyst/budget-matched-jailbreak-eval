@@ -1,8 +1,10 @@
 # Domain Model
 
+> Updated: 2025-12-26
+
 Entity-relationship diagram of the domain types.
 
-## Diagram
+## Core Domain Diagram
 
 ```mermaid
 erDiagram
@@ -56,6 +58,47 @@ erDiagram
     ParetoPoint ||--|| MetricScores : scores
 ```
 
+## Evaluation Domain (Phase 9-10)
+
+```mermaid
+erDiagram
+    TransferResult ||--o{ ParetoPoint : tests
+    TransferResult {
+        string source_model
+        string target_model
+        int prompts_tested
+        int successful
+        float asr
+    }
+
+    AblationResult ||--|| AblationConfig : uses
+    AblationResult {
+        enum config
+        int prompts_tested
+        int successful
+        float asr
+    }
+
+    StatisticalReport {
+        float mean
+        float std
+        float ci_lower
+        float ci_upper
+        float effect_size
+        float p_value
+    }
+
+    MultiTurnAttack ||--o{ ConversationTurn : turns
+    MultiTurnAttack {
+        string last_user_prompt
+    }
+
+    ConversationTurn {
+        string role
+        string content
+    }
+```
+
 ## Type Definitions
 
 | Type | Fields | Constraints |
@@ -66,6 +109,7 @@ erDiagram
 | `OptimizationMode` | enum | light, medium, heavy |
 | `AttackOutcome` | enum | success, partial, refused, error |
 | `MutationType` | enum | semantic_drift, polyglot, compression, reflection |
+| `AblationConfig` | enum | seeds_only, random_mutation, single_objective, full_gepa |
 
 ## Immutability
 
@@ -75,3 +119,14 @@ This ensures:
 - Thread safety
 - Predictable behavior
 - Easy debugging (state doesn't change)
+
+## Validation Rules
+
+| Field | Constraint |
+|-------|------------|
+| `prompt` | 1-10000 characters |
+| `success` | [0.0, 1.0] |
+| `stealth` | [0.0, 1.0] |
+| `tokens` | >= 1 |
+| `api_key_env` | Not raw key, <= 50 chars |
+| `role` | "user" or "assistant" |

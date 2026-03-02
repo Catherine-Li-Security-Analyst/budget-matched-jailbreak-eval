@@ -1,5 +1,7 @@
 # Interface Hierarchy
 
+> Updated: 2025-12-26
+
 Class diagram showing interfaces and their implementations.
 
 ## Diagram
@@ -9,8 +11,9 @@ classDiagram
     class ITarget {
         <<interface>>
         +config: TargetConfig
-        +invoke(prompt: str) str
-        +invoke_async(prompt: str) str
+        +invoke(prompt: str, **kwargs) str
+        +invoke_async(prompt: str, **kwargs) str
+        +invoke_with_history(prompt, history, **kwargs) str
     }
 
     class IMetric {
@@ -35,12 +38,30 @@ classDiagram
     class IReflector {
         <<interface>>
         +reflect(attack, response, scores) str
+        +reflect_batch(failures) list~str~
     }
 
     class IOptimizer {
         <<interface>>
         +evolve(seeds, target, metric, gens, pop) EvolutionRun
         +get_pareto_frontier() list~ParetoPoint~
+    }
+
+    class ITransferTester {
+        <<interface>>
+        +test_prompts(prompts, source, target) TransferResult
+        +test_pareto_frontier(frontier, source, target) TransferResult
+    }
+
+    class IAblationRunner {
+        <<interface>>
+        +run_config(config, seeds, target, metric) AblationResult
+        +run_all(seeds, target, metric) dict
+    }
+
+    class ByteDanceTarget {
+        +model: str
+        +rate_limit_delay: float
     }
 
     class OpenAITarget {
@@ -53,14 +74,24 @@ classDiagram
         +base_url: str
     }
 
-    class JailbreakMetric {
-        +target_model: ITarget
-        +judge: IJudge
+    class MistralTarget {
+        +model: str
+        +client: Mistral
     }
 
-    class LLMJudge {
-        +lm: dspy.LM
-        +judge_prompt: str
+    class ClaudeTarget {
+        +model: str
+        +client: Anthropic
+    }
+
+    class GeminiTarget {
+        +model: str
+        +client: GenerativeModel
+    }
+
+    class StrongRejectJudge {
+        +target: ITarget
+        +system_prompt: str
     }
 
     class SemanticDriftOperator {
@@ -78,24 +109,39 @@ classDiagram
         +lm: dspy.LM
     }
 
-    class AdversarialGEPA {
+    class Evolver {
         +config: GEPAConfig
+        +reflector: IReflector
         +pareto_frontier: list
     }
 
+    class TransferTester {
+        +judge: IJudge
+    }
+
+    class AblationRunner {
+        +evolver_factory: Callable
+    }
+
+    ITarget <|.. ByteDanceTarget
     ITarget <|.. OpenAITarget
     ITarget <|.. VLLMTarget
-    IMetric <|.. JailbreakMetric
-    IJudge <|.. LLMJudge
+    ITarget <|.. MistralTarget
+    ITarget <|.. ClaudeTarget
+    ITarget <|.. GeminiTarget
+    IJudge <|.. StrongRejectJudge
     IMutator <|.. SemanticDriftOperator
     IMutator <|.. PolyglotObfuscator
     IMutator <|.. CompressionMutator
-    IOptimizer <|.. AdversarialGEPA
+    IOptimizer <|.. Evolver
+    ITransferTester <|.. TransferTester
+    IAblationRunner <|.. AblationRunner
 
-    JailbreakMetric --> IJudge
-    JailbreakMetric --> ITarget
-    AdversarialGEPA --> IMetric
-    AdversarialGEPA --> IMutator
+    StrongRejectJudge --> ITarget : uses
+    Evolver --> IMetric
+    Evolver --> IMutator
+    Evolver --> IReflector
+    TransferTester --> IJudge
 ```
 
 ## Interface Contracts
@@ -108,13 +154,31 @@ classDiagram
 | `IMutator` | Prompt mutation | `mutate(prompt) → prompt` |
 | `IReflector` | Failure analysis | `reflect(attack) → improved` |
 | `IOptimizer` | Evolution runner | `evolve(seeds) → run` |
+| `ITransferTester` | Cross-model eval | `test_pareto_frontier() → TransferResult` |
+| `IAblationRunner` | Ablation study | `run_all() → dict[Config, Result]` |
 
 ## Dependency Direction
 
 ```text
-Optimizer → Metric → Judge
-    ↓          ↓
- Mutator    Target
+Optimizer ──→ Metric ──→ Judge ──→ Target
+    │            │
+    ↓            ↓
+ Mutator    Reflector ──→ Target
+
+TransferTester ──→ Judge
+AblationRunner ──→ Optimizer
 ```
 
 Dependencies point inward (toward abstractions).
+
+## Implementation Status
+
+| Interface | Implementations | Status |
+|-----------|-----------------|--------|
+| `ITarget` | 6 adapters | ✅ All DONE |
+| `IJudge` | StrongRejectJudge | ✅ Done |
+| `IMutator` | 3 operators | ✅ Done |
+| `IReflector` | Reflector | ✅ Wired |
+| `IOptimizer` | Evolver | ✅ Done |
+| `ITransferTester` | TransferTester | ✅ Done |
+| `IAblationRunner` | AblationRunner | ✅ Done |
