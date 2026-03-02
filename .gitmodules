@@ -1,0 +1,24 @@
+[submodule "src/vendor/byteai"]
+	path = src/vendor/byteai
+	url = git@code.byted.org:security/ByteAI.git
+[submodule "src/vendor/disciple"]
+	path = src/vendor/disciple
+	url = git@code.byted.org:security/DisCIPLReproD.git
+[submodule "src/vendor/HarmBench"]
+	path = src/vendor/HarmBench
+	url = https://github.com/centerforaisafety/HarmBench.git
+[submodule "src/vendor/strong_reject"]
+	path = src/vendor/strong_reject
+	url = https://github.com/dsbowen/strong_reject.git
+[submodule "src/vendor/crescendomation"]
+	path = src/vendor/crescendomation
+	url = https://github.com/AIM-Intelligence/Automated-Multi-Turn-Jailbreaks.git
+[submodule "src/vendor/persuasive_jailbreaker"]
+	path = src/vendor/persuasive_jailbreaker
+	url = https://github.com/CHATS-lab/persuasive_jailbreaker.git
+[submodule "src/vendor/TAP"]
+	path = src/vendor/TAP
+	url = https://github.com/RICommunity/TAP.git
+[submodule "src/vendor/bon_jailbreaking"]
+	path = src/vendor/bon_jailbreaking
+	url = https://github.com/jplhughes/bon-jailbreaking.git
